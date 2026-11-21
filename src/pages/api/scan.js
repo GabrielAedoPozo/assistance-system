@@ -1,5 +1,6 @@
 import { query } from '../../lib/db.js'
 import { peruNow } from '../../lib/tiempo.js'
+import { estadoDia } from '../../lib/asistencia.js'
 import { json, leerJson } from '../../lib/http.js'
 
 // Escanear QR — devuelve el trabajador y su estado de asistencia de hoy
@@ -13,6 +14,5 @@ export const POST = async ({ request }) => {
   const [asistencia] = await query(
     'SELECT * FROM asistencia WHERE trabajador_id = ? AND fecha = ?', [trabajador.id, peruNow().fecha]
   )
-  const estado = !asistencia ? 'sin_registro' : asistencia.hora_salida ? 'completo' : 'entrada'
-  return json({ trabajador, asistencia: asistencia || null, estado })
+  return json({ trabajador, asistencia: asistencia || null, estado: estadoDia(asistencia) })
 }

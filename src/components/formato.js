@@ -67,11 +67,19 @@ export const getRecesoEfectivo = (a) => {
   return par(a.receso_hora_inicio, a.receso_hora_fin)
 }
 
-// Horas efectivas: descuento por tardanza + la parte de la jornada que cae dentro del receso
+// Receso del horario a descontar: solo si el trabajador no marcó su receso
+// (si lo marcó, horas_trabajadas ya viene sin el receso real)
+export const recesoProgramado = (a) =>
+  a.hora_entrada && a.hora_salida && !(a.receso_inicio && a.receso_fin) ? getRecesoEfectivo(a) : null
+
+export const recesoMarcado = (a) =>
+  a.receso_inicio ? `${hhmm(a.receso_inicio)}–${a.receso_fin ? hhmm(a.receso_fin) : '…'}` : '—'
+
+// Horas efectivas: descuento por tardanza + la parte de la jornada que cae dentro del receso programado
 export const calcHrsEfectivas = (a) => {
   let hrs = Number(a.horas_trabajadas || 0)
   if (esTarde(a)) hrs = Math.max(0, hrs - DESCUENTO_TARDANZA_H)
-  const receso = a.hora_entrada && a.hora_salida ? getRecesoEfectivo(a) : null
+  const receso = recesoProgramado(a)
   if (receso) {
     const cruce = Math.max(0,
       Math.min(aMin(a.hora_salida), aMin(receso.hora_fin)) -

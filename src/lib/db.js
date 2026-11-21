@@ -45,6 +45,8 @@ const crearTablas = async () => {
       trabajador_id INT NOT NULL,
       fecha DATE NOT NULL,
       hora_entrada TIME NULL,
+      receso_inicio TIME NULL,
+      receso_fin TIME NULL,
       hora_salida TIME NULL,
       horas_trabajadas DECIMAL(5,2) NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -53,6 +55,13 @@ const crearTablas = async () => {
       FOREIGN KEY (trabajador_id) REFERENCES trabajadores(id) ON DELETE CASCADE
     )
   `)
+  // Tablas creadas antes de que existiera el receso marcado: agregar las columnas que falten
+  const [cols] = await pool.query(
+    "SELECT COLUMN_NAME AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'asistencia'"
+  )
+  const existentes = new Set(cols.map((r) => r.c))
+  if (!existentes.has('receso_inicio')) await pool.query('ALTER TABLE asistencia ADD COLUMN receso_inicio TIME NULL AFTER hora_entrada')
+  if (!existentes.has('receso_fin')) await pool.query('ALTER TABLE asistencia ADD COLUMN receso_fin TIME NULL AFTER receso_inicio')
 }
 
 // Las tablas se crean solas en la primera consulta; si falla (DB caída) se reintenta en la siguiente

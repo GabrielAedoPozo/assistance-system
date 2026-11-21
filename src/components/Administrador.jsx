@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   api, hhmm, toDateStr, fmtFecha, fmtHoras, hoyLocal, inicioMes, mondayOf,
-  calcTardanzaMin, esTarde, getRecesoEfectivo, calcHrsEfectivas, getExcepciones, DESCUENTO_TARDANZA_H,
+  calcTardanzaMin, esTarde, recesoProgramado, recesoMarcado, calcHrsEfectivas, getExcepciones, DESCUENTO_TARDANZA_H,
 } from './formato.js'
 import { exportarTrabajador, exportarPersonal } from './exportarExcel.js'
 
@@ -31,7 +31,15 @@ function CampoHora({ label, value, onChange }) {
   )
 }
 
-export default function Administrador({ autenticado, empresa }) {
+// Botón grande para regresar al punto de marcación
+const BotonVolver = () => (
+  <a href="/" title="Volver al punto de marcación"
+    className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-white border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50 hover:border-slate-400 transition-colors">
+    <i className="fa-solid fa-arrow-left text-blue-700" />Volver al registro
+  </a>
+)
+
+export default function Administrador({ autenticado }) {
   const [authed, setAuthed] = useState(autenticado)
   const [pwd, setPwd] = useState('')
   const [pwdErr, setPwdErr] = useState(null)
@@ -48,7 +56,7 @@ export default function Administrador({ autenticado, empresa }) {
   const [workerErr, setWorkerErr] = useState(null)
 
   const [asistModal, setAsistModal] = useState(null)
-  const [asistForm, setAsistForm] = useState({ hora_entrada: '', hora_salida: '' })
+  const [asistForm, setAsistForm] = useState({ hora_entrada: '', receso_inicio: '', receso_fin: '', hora_salida: '' })
   const [asistSaving, setAsistSaving] = useState(false)
   const [asistErr, setAsistErr] = useState(null)
 
@@ -173,8 +181,14 @@ export default function Administrador({ autenticado, empresa }) {
     } catch (e) { setErr(e.message) }
   }
 
+  const setAsistCampo = (k) => (e) => setAsistForm((f) => ({ ...f, [k]: e.target.value }))
+
   const openAsistEdit = (rec) => {
-    setAsistForm({ hora_entrada: rec.hora_entrada?.slice(0, 5) || '', hora_salida: rec.hora_salida?.slice(0, 5) || '' })
+    const h = (t) => t?.slice(0, 5) || ''
+    setAsistForm({
+      hora_entrada: h(rec.hora_entrada), receso_inicio: h(rec.receso_inicio),
+      receso_fin: h(rec.receso_fin), hora_salida: h(rec.hora_salida),
+    })
     setAsistErr(null); setAsistModal({ record: rec })
   }
 
@@ -223,15 +237,16 @@ export default function Administrador({ autenticado, empresa }) {
   const handleExportarPersonal = async () => {
     if (exportando) return
     setExportando(true)
-    try { await exportarPersonal({ trabajadores, asistencia, desde: exportDesde, hasta: exportHasta, empresa }) }
+    try { await exportarPersonal({ trabajadores, asistencia, desde: exportDesde, hasta: exportHasta }) }
     catch (e) { setErr('No se pudo generar el Excel: ' + e.message) }
     finally { setExportando(false) }
   }
 
   if (!authed) {
     return (
-      <div className="flex flex-col items-center justify-center gap-4 py-10">
-        <div className="w-full max-w-xs bg-white rounded-2xl shadow border border-slate-200 p-6 space-y-4">
+      <div className="space-y-6">
+        <BotonVolver />
+        <div className="w-full max-w-xs mx-auto mt-10 bg-white rounded-2xl shadow border border-slate-200 p-6 space-y-4">
           <div className="text-center">
             <div className="w-12 h-12 rounded-2xl bg-blue-100 flex items-center justify-center mx-auto mb-3">
               <i className="fa-solid fa-lock text-blue-700 text-xl" />
@@ -257,7 +272,8 @@ export default function Administrador({ autenticado, empresa }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-end">
+      <div className="flex items-center justify-between gap-4">
+        <BotonVolver />
         <button onClick={handleLogout} className="text-sm text-slate-500 hover:text-red-600 transition-colors">
           <i className="fa-solid fa-right-from-bracket mr-1.5" />Cerrar sesión
         </button>
@@ -372,6 +388,11 @@ export default function Administrador({ autenticado, empresa }) {
           <div>
             <h3 className="font-bold text-slate-800 text-lg">Historial de Asistencia</h3>
             <p className="text-xs text-slate-500">Mes actual · registro por trabajador y día</p>
+            <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1.5 text-xs text-slate-500">
+              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-400" />Puntual</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-400" />Tarde</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full border border-amber-400" />Sin salida</span>
+            </div>
           </div>
           <input type="text" value={asistFilter} onChange={(e) => setAsistFilter(e.target.value)}
             placeholder="Buscar trabajador…"
@@ -421,7 +442,7 @@ export default function Administrador({ autenticado, empresa }) {
                     <div className="px-4 pt-3 pb-2 space-y-2.5">
                       {semanaKeys.map((wk, wi) => (
                         <div key={wk}>
-                          <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1.5">
+                          <p className="text-xs font-semibold text-slate-400 uppercase mb-1.5">
                             Semana {semanaKeys.length - wi}
                           </p>
                           <div className="flex flex-wrap gap-1.5">
@@ -454,7 +475,7 @@ export default function Administrador({ autenticado, empresa }) {
                       <div className="px-4 pb-4">
                         <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-100">
                           <div className="flex items-center justify-between mb-3">
-                            <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide">{fmtFecha(sel.fecha)}</p>
+                            <p className="text-sm font-semibold text-slate-700 capitalize">{fmtFecha(sel.fecha)}</p>
                             <div className="flex gap-1">
                               <button onClick={() => openAsistEdit(sel)} title="Editar"
                                 className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition-colors">
@@ -466,17 +487,23 @@ export default function Administrador({ autenticado, empresa }) {
                               </button>
                             </div>
                           </div>
-                          <div className="grid grid-cols-3 gap-2">
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                             <div className="bg-white rounded-xl p-2.5 border border-slate-100">
                               <p className="text-xs text-slate-400 mb-1">Entrada</p>
-                              <p className="font-mono font-bold text-emerald-700 text-base leading-tight">{hhmm(sel.hora_entrada)}</p>
+                              <p className="font-bold text-emerald-700 text-base leading-tight">{hhmm(sel.hora_entrada)}</p>
                               {sel.hora_entrada && (esTarde(sel)
                                 ? <span className="text-xs text-amber-600 font-medium">Tarde ({calcTardanzaMin(sel)} min)</span>
                                 : <span className="text-xs text-emerald-600 font-medium">Puntual</span>)}
                             </div>
                             <div className="bg-white rounded-xl p-2.5 border border-slate-100">
+                              <p className="text-xs text-slate-400 mb-1">Receso</p>
+                              <p className="font-bold text-amber-600 text-base leading-tight">{recesoMarcado(sel)}</p>
+                              {sel.receso_inicio && !sel.receso_fin && <span className="text-xs text-amber-600 font-medium">Sin fin</span>}
+                              {!sel.receso_inicio && <span className="text-xs text-slate-400">No marcado</span>}
+                            </div>
+                            <div className="bg-white rounded-xl p-2.5 border border-slate-100">
                               <p className="text-xs text-slate-400 mb-1">Salida</p>
-                              <p className="font-mono font-bold text-red-600 text-base leading-tight">{hhmm(sel.hora_salida)}</p>
+                              <p className="font-bold text-red-600 text-base leading-tight">{hhmm(sel.hora_salida)}</p>
                               {!sel.hora_salida && <span className="text-xs text-amber-600 font-medium">Sin registro</span>}
                             </div>
                             <div className="bg-white rounded-xl p-2.5 border border-slate-100">
@@ -486,7 +513,7 @@ export default function Administrador({ autenticado, empresa }) {
                               </p>
                               {(() => {
                                 const tarde = esTarde(sel)
-                                const receso = sel.hora_entrada && sel.hora_salida && getRecesoEfectivo(sel)
+                                const receso = recesoProgramado(sel)
                                 if (tarde && receso) return <span className="text-xs text-amber-600">−{DESCUENTO_TARDANZA_H}h tard. + receso</span>
                                 if (tarde) return <span className="text-xs text-amber-600">−{DESCUENTO_TARDANZA_H}h descuento</span>
                                 if (receso) return <span className="text-xs text-slate-400">Receso desc.</span>
@@ -621,10 +648,12 @@ export default function Administrador({ autenticado, empresa }) {
             <h3 className="font-bold text-slate-800">Editar Asistencia</h3>
             <p className="text-sm text-slate-500">{asistModal.record.trabajador_nombre} — {fmtFecha(asistModal.record.fecha)}</p>
             <div className="space-y-3">
-              <CampoHora label="Hora entrada" value={asistForm.hora_entrada}
-                onChange={(e) => setAsistForm((f) => ({ ...f, hora_entrada: e.target.value }))} />
-              <CampoHora label="Hora salida" value={asistForm.hora_salida}
-                onChange={(e) => setAsistForm((f) => ({ ...f, hora_salida: e.target.value }))} />
+              <CampoHora label="Hora entrada" value={asistForm.hora_entrada} onChange={setAsistCampo('hora_entrada')} />
+              <div className="grid grid-cols-2 gap-3">
+                <CampoHora label="Inicio receso" value={asistForm.receso_inicio} onChange={setAsistCampo('receso_inicio')} />
+                <CampoHora label="Fin receso" value={asistForm.receso_fin} onChange={setAsistCampo('receso_fin')} />
+              </div>
+              <CampoHora label="Hora salida" value={asistForm.hora_salida} onChange={setAsistCampo('hora_salida')} />
             </div>
             {asistErr && <p className="text-xs text-red-500">{asistErr}</p>}
             <div className="flex gap-3">

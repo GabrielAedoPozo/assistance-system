@@ -1,5 +1,5 @@
 import {
-  hhmm, toDateStr, mondayOf, diaSemana, calcTardanzaMin, calcHrsEfectivas, esTarde, horasProgSemana, TOLERANCIA_MIN,
+  hhmm, toDateStr, mondayOf, diaSemana, calcTardanzaMin, calcHrsEfectivas, esTarde, horasProgSemana, recesoMarcado, TOLERANCIA_MIN,
 } from './formato.js'
 
 const cargarXLSX = async () => {
@@ -112,13 +112,13 @@ export const exportarTrabajador = async ({ trabajador: w, asistencia, desde, has
   const horasProg = horasProgSemana(w)
 
   // ── Hoja 1: ficha + detalle por semana ──
-  const NC1 = 6
+  const NC1 = 7
   const s1 = crearHoja(XLSX, NC1)
   const par = (l0, v0, l1, v1, { s0 = st.kpiVal, s1: sv1 = st.kpiVal, hpt = 21 } = {}) => {
     s1.sc(s1.r, 0, l0, st.kpiLbl); s1.sc(s1.r, 1, '', st.kpiLbl); s1.merge(s1.r, 0, s1.r, 1)
     s1.sc(s1.r, 2, v0, s0)
     s1.sc(s1.r, 3, l1, st.kpiLbl); s1.sc(s1.r, 4, '', st.kpiLbl); s1.merge(s1.r, 3, s1.r, 4)
-    s1.sc(s1.r, 5, v1, sv1)
+    s1.sc(s1.r, 5, v1, sv1); s1.sc(s1.r, 6, '', sv1); s1.merge(s1.r, 5, s1.r, 6)
     s1.nextRow(hpt)
   }
   const resaltar = (n, estilo) => (n > 0 ? { ...estilo, alignment: align('left') } : st.kpiVal)
@@ -150,7 +150,7 @@ export const exportarTrabajador = async ({ trabajador: w, asistencia, desde, has
     const { recs, horas } = porSemana[wk]
     const [ini, fin] = rangoSemana(wk)
     s1.secHdr(`  SEMANA ${si + 1}  —  ${ini} al ${fin}  ·  ${plural(recs.length, 'día')}  ·  ${r1(horas)} h trabajadas`)
-    ;['N°', 'Fecha', 'Día', 'H. Entrada', 'H. Salida', 'Horas\ntrabajadas'].forEach((h, c) => s1.sc(s1.r, c, h, st.tbHdr))
+    ;['N°', 'Fecha', 'Día', 'H. Entrada', 'Receso', 'H. Salida', 'Horas\ntrabajadas'].forEach((h, c) => s1.sc(s1.r, c, h, st.tbHdr))
     s1.nextRow(36)
     recs.forEach((a, i) => {
       const f = i % 2 === 0 ? C.WHITE : C.ALT
@@ -159,8 +159,9 @@ export const exportarTrabajador = async ({ trabajador: w, asistencia, desde, has
       s1.sc(s1.r, 1, fecha, stC(f))
       s1.sc(s1.r, 2, DIAS_ES[diaSemana(fecha)], stC(f))
       s1.sc(s1.r, 3, hhmm(a.hora_entrada), stC(f))
-      s1.sc(s1.r, 4, a.hora_salida ? hhmm(a.hora_salida) : 'Sin reg.', a.hora_salida ? stC(f) : st.amber)
-      s1.sc(s1.r, 5, r2(calcHrsEfectivas(a)), stR(f))
+      s1.sc(s1.r, 4, recesoMarcado(a), stC(f))
+      s1.sc(s1.r, 5, a.hora_salida ? hhmm(a.hora_salida) : 'Sin reg.', a.hora_salida ? stC(f) : st.amber)
+      s1.sc(s1.r, 6, r2(calcHrsEfectivas(a)), stR(f))
       s1.nextRow(18)
     })
     s1.filaTotal(`Total semana ${si + 1}  (${plural(recs.length, 'día')})`, r1(horas), { base: st.sub, L: st.subL, N: st.subN })
@@ -170,7 +171,7 @@ export const exportarTrabajador = async ({ trabajador: w, asistencia, desde, has
   s1.sep()
   s1.filaTotal(`TOTAL PERÍODO  (${registros.length} días · ${plural(numSemanas, 'semana')})`, r1(horasTot), { base: st.tot, L: st.totL, N: st.totN })
   s1.nextRow(22)
-  const ws1 = s1.fin([5, 14, 13, 11, 11, 14])
+  const ws1 = s1.fin([5, 14, 13, 11, 13, 11, 14])
 
   // ── Hoja 2: resumen semanal ──
   const s2 = crearHoja(XLSX, 4)
@@ -202,7 +203,7 @@ export const exportarTrabajador = async ({ trabajador: w, asistencia, desde, has
 }
 
 // ── Reporte general de todo el personal ───────────────────────────────────────
-export const exportarPersonal = async ({ trabajadores, asistencia, desde, hasta, empresa }) => {
+export const exportarPersonal = async ({ trabajadores, asistencia, desde, hasta }) => {
   const XLSX = await cargarXLSX()
   const filtradas = asistencia.filter((a) => enRango(a, desde, hasta))
   const periodo = `${desde} al ${hasta}`
@@ -234,10 +235,9 @@ export const exportarPersonal = async ({ trabajadores, asistencia, desde, hasta,
   s1.title(`REPORTE DE ASISTENCIA DEL PERSONAL — ${periodo}`)
   s1.sep()
   ;[
-    ['Empresa:', empresa, 'Período:', periodo],
-    ['Total trabajadores:', String(trabajadores.length), 'Fecha de generación:', ahora()],
-    ['Días con registro:', String(totDias), 'Total horas trabajadas:', `${totHoras.toFixed(1)} h`],
-    ['Días sin salida reg.:', String(totSinSalida), '', ''],
+    ['Período:', periodo, 'Fecha de generación:', ahora()],
+    ['Total trabajadores:', String(trabajadores.length), 'Días con registro:', String(totDias)],
+    ['Total horas trabajadas:', `${totHoras.toFixed(1)} h`, 'Días sin salida reg.:', String(totSinSalida)],
   ].forEach(([ll, lv, rl, rv]) => {
     s1.sc(s1.r, 0, ll, st.kpiLbl); s1.sc(s1.r, 1, '', st.kpiLbl); s1.merge(s1.r, 0, s1.r, 1)
     s1.sc(s1.r, 2, lv, kpiValB); for (let c = 3; c < MID; c++) s1.sc(s1.r, c, '', kpiValB); s1.merge(s1.r, 2, s1.r, MID - 1)
@@ -276,12 +276,12 @@ export const exportarPersonal = async ({ trabajadores, asistencia, desde, hasta,
   const ws1 = s1.fin([5, 26, 18, 10, 16, 11, 8, 12, 12, 11])
 
   // ── Hoja 2: detalle diario ──
-  const NC2 = 8
+  const NC2 = 9
   const s2 = crearHoja(XLSX, NC2)
   s2.title(`DETALLE DE ASISTENCIA — ${periodo}`)
   s2.sep()
   s2.secHdr('  REGISTRO DIARIO')
-  ;['N°', 'Fecha', 'Día', 'Trabajador', 'Cargo', 'H. Entrada', 'H. Salida', 'Horas\ntrabajadas'].forEach((h, c) => s2.sc(s2.r, c, h, st.tbHdr))
+  ;['N°', 'Fecha', 'Día', 'Trabajador', 'Cargo', 'H. Entrada', 'Receso', 'H. Salida', 'Horas\ntrabajadas'].forEach((h, c) => s2.sc(s2.r, c, h, st.tbHdr))
   s2.nextRow(36)
   const detalle = [...filtradas].sort((a, b) => porFecha(a, b) || a.trabajador_nombre.localeCompare(b.trabajador_nombre))
   let totDet = 0
@@ -296,17 +296,18 @@ export const exportarPersonal = async ({ trabajadores, asistencia, desde, hasta,
     s2.sc(s2.r, 3, a.trabajador_nombre, stL(f))
     s2.sc(s2.r, 4, a.trabajador_cargo || '—', stC(f))
     s2.sc(s2.r, 5, hhmm(a.hora_entrada), stC(f))
-    s2.sc(s2.r, 6, hhmm(a.hora_salida), stC(f))
-    s2.sc(s2.r, 7, r2(hrs), stR(f))
+    s2.sc(s2.r, 6, recesoMarcado(a), stC(f))
+    s2.sc(s2.r, 7, hhmm(a.hora_salida), stC(f))
+    s2.sc(s2.r, 8, r2(hrs), stR(f))
     s2.nextRow(18)
   })
   for (let c = 0; c < NC2; c++) {
     if (c === 3) s2.sc(s2.r, c, `TOTAL  (${detalle.length} registros)`, st.totL)
-    else if (c === 7) s2.sc(s2.r, c, r1(totDet), st.totN)
+    else if (c === 8) s2.sc(s2.r, c, r1(totDet), st.totN)
     else s2.sc(s2.r, c, '', st.tot)
   }
   s2.nextRow(20)
-  const ws2 = s2.fin([5, 13, 12, 26, 16, 11, 11, 14])
+  const ws2 = s2.fin([5, 13, 12, 26, 16, 11, 13, 11, 14])
 
   // ── Hoja 3: matriz trabajador × semana ──
   const NC3 = semanas.length + 3

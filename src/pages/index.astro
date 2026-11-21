@@ -2,18 +2,14 @@
 // Punto de marcación: abrir esta página en la tablet/celular de la entrada
 import Layout from '../layouts/Layout.astro'
 import Ingreso from '../components/Ingreso.jsx'
-import { EMPRESA_NOMBRE } from 'astro:env/server'
 ---
 
-<Layout title={`Asistencia · ${EMPRESA_NOMBRE}`}>
-  <main class="min-h-screen flex flex-col px-4 py-6">
-    <header class="text-center">
-      <p class="text-xs font-semibold uppercase tracking-widest text-blue-700">{EMPRESA_NOMBRE}</p>
-    </header>
-    <div class="flex-1">
+<Layout title="Asistencia">
+  <main class="min-h-dvh flex flex-col px-4 py-6 sm:py-10">
+    <div class="flex-1 flex items-center justify-center">
       <Ingreso client:only="react" />
     </div>
-    <footer class="text-center pt-6">
+    <footer class="text-center pt-8">
       <a href="/admin" class="text-xs text-slate-400 hover:text-slate-600">
         <i class="fa-solid fa-gear mr-1"></i>Administrador
       </a>

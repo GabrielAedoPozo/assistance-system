@@ -15,8 +15,6 @@ export default defineConfig({
       DATABASE_URL: envField.string({ context: 'server', access: 'secret' }),
       ADMIN_PASSWORD: envField.string({ context: 'server', access: 'secret', min: 8 }),
       SESSION_SECRET: envField.string({ context: 'server', access: 'secret', min: 32 }),
-      // 'secret' = se lee al arrancar el servidor, no se incrusta en el build (no es un dato sensible)
-      EMPRESA_NOMBRE: envField.string({ context: 'server', access: 'secret', default: 'Mi Empresa' }),
     },
   },
 })
