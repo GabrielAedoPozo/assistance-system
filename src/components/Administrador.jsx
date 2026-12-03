@@ -287,8 +287,6 @@ export default function Administrador({ autenticado }) {
 
       {err && <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-red-700 text-sm">{err}</div>}
 
-      {config && <HorarioGlobal trabajadores={trabajadores} config={config} llamar={llamar} onGuardado={load} />}
-
       {/* ── Exportar reportes ─── */}
       <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 sm:p-6">
         <div className="flex items-center gap-3 mb-5">
@@ -540,6 +538,9 @@ export default function Administrador({ autenticado }) {
           )
         })()}
       </div>
+
+      {/* ── Horarios globales (al final: se usa poco) ─── */}
+      {config && <HorarioGlobal trabajadores={trabajadores} config={config} llamar={llamar} onGuardado={load} />}
 
       {/* Modal: crear/editar trabajador */}
       {workerModal && (
