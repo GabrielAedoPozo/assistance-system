@@ -117,11 +117,15 @@ export const calcHrsEfectivas = (a) => {
   return hrs
 }
 
-// Horas programadas por semana según el horario Lun–Vie (aplicado también a sáb/dom si trabaja)
+// Horas programadas por semana: horario de cada día (excepciones Lun–Vie y sáb/dom propios si los tiene)
 export const horasProgSemana = (w) => {
   if (!w.hora_ingreso || !w.hora_salida) return null
-  const dias = 5 + (w.trabaja_sabado ? 1 : 0) + (w.trabaja_domingo ? 1 : 0)
-  return Math.round(((aMin(w.hora_salida) - aMin(w.hora_ingreso)) * dias) / 6) / 10
+  const ex = getExcepciones(w)
+  const dur = (ini, fin) => aMin(fin) - aMin(ini)
+  let min = ['1', '2', '3', '4', '5'].reduce((t, d) => t + dur(ex[d]?.hora_ingreso || w.hora_ingreso, ex[d]?.hora_salida || w.hora_salida), 0)
+  if (w.trabaja_sabado) min += dur(w.hora_ingreso_sabado || w.hora_ingreso, w.hora_salida_sabado || w.hora_salida)
+  if (w.trabaja_domingo) min += dur(w.hora_ingreso_domingo || w.hora_ingreso, w.hora_salida_domingo || w.hora_salida)
+  return Math.round(min / 6) / 10
 }
 
 // fetch a la API del mismo sitio; lanza Error con el mensaje del servidor (y su status)

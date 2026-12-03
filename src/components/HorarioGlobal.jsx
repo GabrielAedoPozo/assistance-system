@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 
-const inputCls = 'w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white'
+const DIAS = [['1', 'Lunes'], ['2', 'Martes'], ['3', 'Miércoles'], ['4', 'Jueves'], ['5', 'Viernes'], ['6', 'Sábado'], ['0', 'Domingo']]
+
+const inputCls ='w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white'
 
 function CampoHora({ label, value, onChange }) {
   return (
@@ -33,7 +35,12 @@ export default function HorarioGlobal({ trabajadores, config, llamar, onGuardado
     setSeleccion(s)
   }
 
-  const setCampo = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  const setDia = (d, k) => (v) => setForm((f) => ({ ...f, dias: { ...f.dias, [d]: { ...f.dias[d], [k]: v } } }))
+
+  const copiarLunes = () => setForm((f) => ({
+    ...f,
+    dias: Object.fromEntries(Object.entries(f.dias).map(([d, x]) => [d, { ...x, ingreso: f.dias['1'].ingreso, salida: f.dias['1'].salida }])),
+  }))
   const setTurno = (i, k) => (e) => setForm((f) => ({
     ...f, receso_turnos: f.receso_turnos.map((t, j) => (j === i ? { ...t, [k]: e.target.value } : t)),
   }))
@@ -45,7 +52,7 @@ export default function HorarioGlobal({ trabajadores, config, llamar, onGuardado
     try {
       await llamar('/api/configuracion', { method: 'PUT', body: JSON.stringify(form) })
       const { actualizados } = await llamar('/api/trabajadores/horario', {
-        method: 'POST', body: JSON.stringify({ ids: [...elegidos], hora_ingreso: form.hora_ingreso, hora_salida: form.hora_salida }),
+        method: 'POST', body: JSON.stringify({ ids: [...elegidos], dias: form.dias }),
       })
       avisar(`Horario aplicado a ${actualizados} trabajador${actualizados !== 1 ? 'es' : ''}`)
       onGuardado()
@@ -74,14 +81,42 @@ export default function HorarioGlobal({ trabajadores, config, llamar, onGuardado
       {err && <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-red-700 text-sm mb-4">{err}</div>}
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm grid md:grid-cols-2 md:divide-x divide-y md:divide-y-0 divide-slate-200">
-        {/* Entrada y salida */}
+        {/* Entrada y salida por día */}
         <div className="p-5 sm:p-6 space-y-4">
-          <p className="text-sm font-semibold text-slate-700">
-            <i className="fa-solid fa-clock mr-2 text-blue-700" />Entrada y salida (Lun–Vie)
-          </p>
-          <div className="grid grid-cols-2 gap-3">
-            <CampoHora label="Hora ingreso" value={form.hora_ingreso} onChange={setCampo('hora_ingreso')} />
-            <CampoHora label="Hora salida" value={form.hora_salida} onChange={setCampo('hora_salida')} />
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-slate-700">
+              <i className="fa-solid fa-clock mr-2 text-blue-700" />Entrada y salida por día
+            </p>
+            <button type="button" onClick={copiarLunes} disabled={!form.dias['1'].ingreso || !form.dias['1'].salida}
+              className="text-xs font-semibold text-blue-700 hover:text-blue-800 disabled:opacity-40">
+              Copiar lunes a todos
+            </button>
+          </div>
+          <div className="space-y-2">
+            <div className="grid grid-cols-[6.5rem_1fr_1fr] gap-2 text-xs text-slate-500">
+              <span>Día</span><span>Ingreso</span><span>Salida</span>
+            </div>
+            {DIAS.map(([d, nombre]) => {
+              const x = form.dias[d]
+              const opcional = d === '6' || d === '0'
+              return (
+                <div key={d} className="grid grid-cols-[6.5rem_1fr_1fr] gap-2 items-center">
+                  {opcional ? (
+                    <label className="flex items-center gap-2 cursor-pointer select-none text-sm text-slate-700">
+                      <input type="checkbox" checked={x.trabaja} onChange={(e) => setDia(d, 'trabaja')(e.target.checked)}
+                        className="w-4 h-4 accent-blue-600" />
+                      {nombre}
+                    </label>
+                  ) : <span className="text-sm text-slate-700">{nombre}</span>}
+                  {x.trabaja ? (
+                    <>
+                      <input type="time" value={x.ingreso} onChange={(e) => setDia(d, 'ingreso')(e.target.value)} className={`${inputCls} py-2`} />
+                      <input type="time" value={x.salida} onChange={(e) => setDia(d, 'salida')(e.target.value)} className={`${inputCls} py-2`} />
+                    </>
+                  ) : <span className="col-span-2 text-xs text-slate-400">No trabaja</span>}
+                </div>
+              )
+            })}
           </div>
           <div>
             <div className="flex items-center justify-between mb-2">
@@ -104,7 +139,7 @@ export default function HorarioGlobal({ trabajadores, config, llamar, onGuardado
               </div>
             )}
           </div>
-          <button onClick={aplicarHorario} disabled={aplicando || !elegidos.size || !form.hora_ingreso || !form.hora_salida}
+          <button onClick={aplicarHorario} disabled={aplicando || !elegidos.size}
             className="w-full h-10 bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition-colors">
             {aplicando ? 'Aplicando…' : `Aplicar a ${elegidos.size} trabajador${elegidos.size !== 1 ? 'es' : ''}`}
           </button>
