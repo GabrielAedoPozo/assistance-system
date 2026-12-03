@@ -93,7 +93,8 @@ export default function Ingreso() {
   }
 
   return (
-    <div className="flex flex-col items-center gap-6 py-4">
+    <div className="flex flex-col items-center gap-7 py-4">
+      <img src="/img/diway-logo.png" alt="Diway" className="h-10 sm:h-12 w-auto" />
       <Reloj />
       <div className="text-center">
         <h2 className="text-xl font-bold text-slate-800">Registro de Asistencia</h2>
@@ -109,7 +110,7 @@ export default function Ingreso() {
             <p className="font-bold text-lg">{trabajador.nombre}</p>
             <p className="text-sm text-blue-200">{trabajador.cargo || 'Sin cargo'}</p>
           </div>
-          <div className="px-5 py-4 space-y-3">
+          <div className="px-6 py-5 space-y-4">
             <span className={`px-3 py-1 rounded-full text-xs font-semibold ${ESTADO_BADGE[estado]?.cls}`}>
               {ESTADO_BADGE[estado]?.label}
             </span>
@@ -171,7 +172,7 @@ export default function Ingreso() {
             <i className="fa-solid fa-circle-check text-3xl mb-1" />
             <p className="font-bold text-lg mt-1">{trabajador?.nombre}</p>
           </div>
-          <div className="px-5 py-4 text-center space-y-3">
+          <div className="px-6 py-5 text-center space-y-4">
             <p className="text-emerald-700 font-semibold">{msg}</p>
             <button onClick={reset}
               className="w-full h-11 bg-blue-700 hover:bg-blue-800 text-white font-semibold rounded-xl transition-colors">
@@ -187,7 +188,7 @@ export default function Ingreso() {
             <i className="fa-solid fa-circle-xmark text-3xl" />
             <p className="font-bold mt-1">{err?.titulo}</p>
           </div>
-          <div className="px-5 py-4 text-center space-y-3">
+          <div className="px-6 py-5 text-center space-y-4">
             <p className="text-sm text-red-600">{err?.mensaje}</p>
             <button onClick={reset}
               className="w-full h-11 bg-blue-700 hover:bg-blue-800 text-white font-semibold rounded-xl transition-colors">

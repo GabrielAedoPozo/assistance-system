@@ -271,7 +271,7 @@ export default function Administrador({ autenticado }) {
   const enPeriodo = asistencia.filter((a) => { const f = toDateStr(a.fecha); return f >= exportDesde && f <= exportHasta }).length
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <div className="flex items-center justify-between gap-4">
         <BotonVolver />
         <button onClick={handleLogout} className="text-sm text-slate-500 hover:text-red-600 transition-colors">
@@ -282,8 +282,8 @@ export default function Administrador({ autenticado }) {
       {err && <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-red-700 text-sm">{err}</div>}
 
       {/* ── Exportar reportes ─── */}
-      <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5">
-        <div className="flex items-center gap-3 mb-4">
+      <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 sm:p-6">
+        <div className="flex items-center gap-3 mb-5">
           <div className="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center shrink-0">
             <i className="fa-solid fa-file-excel text-white" />
           </div>
@@ -292,7 +292,7 @@ export default function Administrador({ autenticado }) {
             <p className="text-xs text-slate-500">Selecciona el período y descarga el reporte</p>
           </div>
         </div>
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap items-end gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">Desde</label>
             <input type="date" value={exportDesde} max={exportHasta} onChange={(e) => setExportDesde(e.target.value)}
@@ -314,7 +314,7 @@ export default function Administrador({ autenticado }) {
           </div>
           <p className="text-xs text-slate-400 self-end pb-2">{enPeriodo} registros en el período</p>
         </div>
-        <p className="text-xs text-slate-400 mt-3">
+        <p className="text-xs text-slate-400 mt-4">
           <i className="fa-solid fa-circle-info mr-1.5 text-emerald-500" />
           Para exportar un solo trabajador, usa el ícono <i className="fa-solid fa-file-excel mx-0.5 text-emerald-600" /> en su tarjeta abajo
         </p>
@@ -322,10 +322,10 @@ export default function Administrador({ autenticado }) {
 
       {/* ── Trabajadores ─── */}
       <div>
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between gap-3 mb-5">
           <div>
             <h3 className="font-bold text-slate-800 text-lg">Trabajadores</h3>
-            <p className="text-xs text-slate-500">{trabajadores.length} registrado{trabajadores.length !== 1 ? 's' : ''}</p>
+            <p className="text-xs text-slate-500 mt-0.5">{trabajadores.length} registrado{trabajadores.length !== 1 ? 's' : ''}</p>
           </div>
           <button onClick={openCreate}
             className="flex items-center gap-2 bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm">
@@ -333,15 +333,15 @@ export default function Administrador({ autenticado }) {
           </button>
         </div>
         {loading && !trabajadores.length ? <p className="text-sm text-slate-400">Cargando…</p> : (
-          <div className="space-y-2">
+          <div className="space-y-3">
             {trabajadores.length === 0 && (
-              <div className="text-center py-10 text-slate-400 bg-white rounded-2xl border border-slate-200">
-                <i className="fa-solid fa-users text-2xl mb-2 block" />
-                Sin trabajadores registrados
+              <div className="text-center py-12 text-slate-400 bg-white rounded-2xl border border-slate-200">
+                <div className="text-3xl text-slate-300 mb-4"><i className="fa-solid fa-users" /></div>
+                <p className="text-sm">Sin trabajadores registrados</p>
               </div>
             )}
             {trabajadores.map((w) => (
-              <div key={w.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm px-4 py-3.5 flex items-center gap-3 hover:border-slate-300 transition-colors">
+              <div key={w.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm px-4 sm:px-5 py-4 flex items-center gap-4 hover:border-slate-300 transition-colors">
                 <div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-sm shrink-0">
                   {w.nombre.charAt(0).toUpperCase()}
                 </div>
@@ -355,7 +355,7 @@ export default function Administrador({ autenticado }) {
                 <span className={`px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 ${w.activo ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
                   {w.activo ? 'Activo' : 'Inactivo'}
                 </span>
-                <div className="flex items-center gap-0.5 shrink-0">
+                <div className="flex items-center gap-1 shrink-0">
                   <button onClick={() => handleExportarTrabajador(w)} title="Exportar Excel individual"
                     disabled={exportandoId === w.id}
                     className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 disabled:opacity-40 transition-colors">
@@ -384,11 +384,11 @@ export default function Administrador({ autenticado }) {
 
       {/* ── Historial de asistencia ─── */}
       <div>
-        <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+        <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
           <div>
             <h3 className="font-bold text-slate-800 text-lg">Historial de Asistencia</h3>
-            <p className="text-xs text-slate-500">Mes actual · registro por trabajador y día</p>
-            <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1.5 text-xs text-slate-500">
+            <p className="text-xs text-slate-500 mt-0.5">Mes actual · registro por trabajador y día</p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-slate-500">
               <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-400" />Puntual</span>
               <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-400" />Tarde</span>
               <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full border border-amber-400" />Sin salida</span>
@@ -410,10 +410,10 @@ export default function Administrador({ autenticado }) {
             .filter(([, g]) => !asistFilter || g.nombre.toLowerCase().includes(asistFilter.toLowerCase()))
             .sort(([, a], [, b]) => a.nombre.localeCompare(b.nombre))
           if (lista.length === 0)
-            return <p className="text-sm text-slate-400 py-6 text-center">Sin registros</p>
+            return <p className="text-sm text-slate-400 py-10 text-center bg-white rounded-2xl border border-slate-200">Sin registros este mes</p>
 
           return (
-            <div className="space-y-3">
+            <div className="space-y-4">
               {lista.map(([id, { nombre, recs }]) => {
                 recs.sort((a, b) => toDateStr(b.fecha).localeCompare(toDateStr(a.fecha)))
                 const selFecha = selectedDays[id] ?? toDateStr(recs[0]?.fecha)
@@ -427,7 +427,7 @@ export default function Administrador({ autenticado }) {
                 return (
                   <div key={id} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                     {/* Cabecera del trabajador */}
-                    <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center gap-3">
+                    <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center gap-3">
                       <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-xs shrink-0">
                         {nombre.charAt(0).toUpperCase()}
                       </div>
@@ -439,10 +439,10 @@ export default function Administrador({ autenticado }) {
                     </div>
 
                     {/* Chips agrupados por semana */}
-                    <div className="px-4 pt-3 pb-2 space-y-2.5">
+                    <div className="px-5 pt-4 pb-3 space-y-3.5">
                       {semanaKeys.map((wk, wi) => (
                         <div key={wk}>
-                          <p className="text-xs font-semibold text-slate-400 uppercase mb-1.5">
+                          <p className="text-xs font-semibold text-slate-400 uppercase mb-2">
                             Semana {semanaKeys.length - wi}
                           </p>
                           <div className="flex flex-wrap gap-1.5">
@@ -472,8 +472,8 @@ export default function Administrador({ autenticado }) {
 
                     {/* Detalle del día seleccionado */}
                     {sel && (
-                      <div className="px-4 pb-4">
-                        <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-100">
+                      <div className="px-5 pb-5">
+                        <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
                           <div className="flex items-center justify-between mb-3">
                             <p className="text-sm font-semibold text-slate-700 capitalize">{fmtFecha(sel.fecha)}</p>
                             <div className="flex gap-1">
@@ -488,25 +488,25 @@ export default function Administrador({ autenticado }) {
                             </div>
                           </div>
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                            <div className="bg-white rounded-xl p-2.5 border border-slate-100">
+                            <div className="bg-white rounded-xl p-3 border border-slate-100">
                               <p className="text-xs text-slate-400 mb-1">Entrada</p>
                               <p className="font-bold text-emerald-700 text-base leading-tight">{hhmm(sel.hora_entrada)}</p>
                               {sel.hora_entrada && (esTarde(sel)
                                 ? <span className="text-xs text-amber-600 font-medium">Tarde ({calcTardanzaMin(sel)} min)</span>
                                 : <span className="text-xs text-emerald-600 font-medium">Puntual</span>)}
                             </div>
-                            <div className="bg-white rounded-xl p-2.5 border border-slate-100">
+                            <div className="bg-white rounded-xl p-3 border border-slate-100">
                               <p className="text-xs text-slate-400 mb-1">Receso</p>
                               <p className="font-bold text-amber-600 text-base leading-tight">{recesoMarcado(sel)}</p>
                               {sel.receso_inicio && !sel.receso_fin && <span className="text-xs text-amber-600 font-medium">Sin fin</span>}
                               {!sel.receso_inicio && <span className="text-xs text-slate-400">No marcado</span>}
                             </div>
-                            <div className="bg-white rounded-xl p-2.5 border border-slate-100">
+                            <div className="bg-white rounded-xl p-3 border border-slate-100">
                               <p className="text-xs text-slate-400 mb-1">Salida</p>
                               <p className="font-bold text-red-600 text-base leading-tight">{hhmm(sel.hora_salida)}</p>
                               {!sel.hora_salida && <span className="text-xs text-amber-600 font-medium">Sin registro</span>}
                             </div>
-                            <div className="bg-white rounded-xl p-2.5 border border-slate-100">
+                            <div className="bg-white rounded-xl p-3 border border-slate-100">
                               <p className="text-xs text-slate-400 mb-1">Horas</p>
                               <p className="font-bold text-slate-800 text-base leading-tight">
                                 {fmtHoras(Math.round(calcHrsEfectivas(sel) * 10) / 10)}
@@ -535,7 +535,7 @@ export default function Administrador({ autenticado }) {
       {/* Modal: crear/editar trabajador */}
       {workerModal && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setWorkerModal(null)}>
-          <div className="w-full max-w-sm bg-white rounded-2xl shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-sm bg-white rounded-2xl shadow-2xl p-6 space-y-5 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <h3 className="font-bold text-slate-800 text-lg">
               {workerModal.mode === 'create' ? 'Nuevo Trabajador' : 'Editar Trabajador'}
             </h3>
