@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import {
   api, hhmm, toDateStr, fmtFecha, fmtHoras, hoyLocal, inicioMes, mondayOf,
   calcTardanzaMin, esTarde, recesoProgramado, recesoMarcado, calcHrsEfectivas, getExcepciones, DESCUENTO_TARDANZA_H,
+  setHorarioGlobal, turnoReceso, nombreTurno,
 } from './formato.js'
 import { exportarTrabajador, exportarPersonal } from './exportarExcel.js'
+import HorarioGlobal from './HorarioGlobal.jsx'
 
 const EMPTY_FORM = {
   nombre: '', cargo: '',
@@ -47,6 +49,7 @@ export default function Administrador({ autenticado }) {
 
   const [trabajadores, setTrabajadores] = useState([])
   const [asistencia, setAsistencia] = useState([])
+  const [config, setConfig] = useState(null)
   const [loading, setLoading] = useState(false)
   const [err, setErr] = useState(null)
 
@@ -86,11 +89,14 @@ export default function Administrador({ autenticado }) {
   const load = async () => {
     setLoading(true); setErr(null)
     try {
-      const [tw, as] = await Promise.all([
+      const [tw, as, cfg] = await Promise.all([
         llamar('/api/trabajadores'),
         llamar(`/api/asistencia?desde=${desdeCarga}&hasta=${hoyLocal()}`),
+        llamar('/api/configuracion'),
       ])
-      setTrabajadores(tw); setAsistencia(as)
+      // Antes de guardar en el estado: los cálculos de horas y el Excel usan el receso global
+      setHorarioGlobal(cfg)
+      setTrabajadores(tw); setAsistencia(as); setConfig(cfg)
     } catch (e) { setErr(e.message) }
     finally { setLoading(false) }
   }
@@ -280,6 +286,8 @@ export default function Administrador({ autenticado }) {
       </div>
 
       {err && <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-red-700 text-sm">{err}</div>}
+
+      {config && <HorarioGlobal trabajadores={trabajadores} config={config} llamar={llamar} onGuardado={load} />}
 
       {/* ── Exportar reportes ─── */}
       <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 sm:p-6">
@@ -498,6 +506,7 @@ export default function Administrador({ autenticado }) {
                             <div className="bg-white rounded-xl p-3 border border-slate-100">
                               <p className="text-xs text-slate-400 mb-1">Receso</p>
                               <p className="font-bold text-amber-600 text-base leading-tight">{recesoMarcado(sel)}</p>
+                              {turnoReceso(sel) && <span className="block text-xs text-slate-500">Turno {nombreTurno(turnoReceso(sel))}</span>}
                               {sel.receso_inicio && !sel.receso_fin && <span className="text-xs text-amber-600 font-medium">Sin fin</span>}
                               {!sel.receso_inicio && <span className="text-xs text-slate-400">No marcado</span>}
                             </div>

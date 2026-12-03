@@ -55,6 +55,13 @@ const crearTablas = async () => {
       FOREIGN KEY (trabajador_id) REFERENCES trabajadores(id) ON DELETE CASCADE
     )
   `)
+  // Configuración general del panel (horario global, receso de doble turno) como JSON por clave
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS configuracion (
+      clave VARCHAR(50) PRIMARY KEY,
+      valor JSON NOT NULL
+    )
+  `)
   // Tablas creadas antes de que existiera el receso marcado: agregar las columnas que falten
   const [cols] = await pool.query(
     "SELECT COLUMN_NAME AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'asistencia'"

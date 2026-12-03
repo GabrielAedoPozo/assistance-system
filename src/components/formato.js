@@ -37,6 +37,20 @@ export const fmtHoras = (h) => {
 
 const aMin = (t) => { const [h, m] = String(t).slice(0, 5).split(':').map(Number); return h * 60 + m }
 
+// Receso global de doble turno (se configura en el panel): cada trabajador puede tomar cualquiera de los dos
+let recesoGlobal = null
+export const setHorarioGlobal = (cfg) => { recesoGlobal = cfg?.receso_activo ? cfg.receso_turnos : null }
+
+// Turno que tomó según su marca de inicio de receso: el de inicio más cercano
+export const turnoReceso = (a) => {
+  if (!recesoGlobal || !a.receso_inicio) return null
+  const ini = aMin(a.receso_inicio)
+  return recesoGlobal.reduce((mejor, t) => (Math.abs(aMin(t.inicio) - ini) < Math.abs(aMin(mejor.inicio) - ini) ? t : mejor))
+}
+
+export const nombreTurno = (t) => (t ? `${t.inicio}–${t.fin}` : '—')
+export const turnosGlobales = () => recesoGlobal || []
+
 export const getExcepciones = (a) =>
   a.excepciones_horario
     ? (typeof a.excepciones_horario === 'string' ? JSON.parse(a.excepciones_horario) : a.excepciones_horario)
@@ -69,8 +83,11 @@ export const getRecesoEfectivo = (a) => {
 
 // Receso del horario a descontar: solo si el trabajador no marcó su receso
 // (si lo marcó, horas_trabajadas ya viene sin el receso real)
-export const recesoProgramado = (a) =>
-  a.hora_entrada && a.hora_salida && !(a.receso_inicio && a.receso_fin) ? getRecesoEfectivo(a) : null
+export const recesoProgramado = (a) => {
+  if (!a.hora_entrada || !a.hora_salida || (a.receso_inicio && a.receso_fin)) return null
+  // Sin receso propio en su horario: se usa el primer turno del receso global
+  return getRecesoEfectivo(a) || (recesoGlobal ? { hora_inicio: recesoGlobal[0].inicio, hora_fin: recesoGlobal[0].fin } : null)
+}
 
 export const recesoMarcado = (a) =>
   a.receso_inicio ? `${hhmm(a.receso_inicio)}–${a.receso_fin ? hhmm(a.receso_fin) : '…'}` : '—'
@@ -86,6 +103,16 @@ export const calcHrsEfectivas = (a) => {
       Math.max(aMin(a.hora_entrada), aMin(receso.hora_inicio))
     )
     hrs = Math.max(0, hrs - cruce / 60)
+  }
+  // Receso marcado más corto que su turno (ej. volvió a los 40 min): igual se descuenta el turno completo.
+  // horas_trabajadas ya restó el tiempo real, aquí se resta lo que falta hasta completar el turno.
+  if (a.receso_inicio && a.receso_fin) {
+    const t = turnoReceso(a)
+    const turno = t ? { hora_inicio: t.inicio, hora_fin: t.fin } : getRecesoEfectivo(a)
+    if (turno) {
+      const faltante = (aMin(turno.hora_fin) - aMin(turno.hora_inicio)) - (aMin(a.receso_fin) - aMin(a.receso_inicio))
+      if (faltante > 0) hrs = Math.max(0, hrs - faltante / 60)
+    }
   }
   return hrs
 }

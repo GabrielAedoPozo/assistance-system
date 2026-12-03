@@ -1,5 +1,6 @@
 import {
   hhmm, toDateStr, mondayOf, diaSemana, calcTardanzaMin, calcHrsEfectivas, esTarde, horasProgSemana, recesoMarcado, TOLERANCIA_MIN,
+  turnoReceso, nombreTurno, turnosGlobales,
 } from './formato.js'
 
 const cargarXLSX = async () => {
@@ -276,12 +277,12 @@ export const exportarPersonal = async ({ trabajadores, asistencia, desde, hasta 
   const ws1 = s1.fin([5, 26, 18, 10, 16, 11, 8, 12, 12, 11])
 
   // ── Hoja 2: detalle diario ──
-  const NC2 = 9
+  const NC2 = 10
   const s2 = crearHoja(XLSX, NC2)
   s2.title(`DETALLE DE ASISTENCIA — ${periodo}`)
   s2.sep()
   s2.secHdr('  REGISTRO DIARIO')
-  ;['N°', 'Fecha', 'Día', 'Trabajador', 'Cargo', 'H. Entrada', 'Receso', 'H. Salida', 'Horas\ntrabajadas'].forEach((h, c) => s2.sc(s2.r, c, h, st.tbHdr))
+  ;['N°', 'Fecha', 'Día', 'Trabajador', 'Cargo', 'H. Entrada', 'Receso', 'Turno\nreceso', 'H. Salida', 'Horas\ntrabajadas'].forEach((h, c) => s2.sc(s2.r, c, h, st.tbHdr))
   s2.nextRow(36)
   const detalle = [...filtradas].sort((a, b) => porFecha(a, b) || a.trabajador_nombre.localeCompare(b.trabajador_nombre))
   let totDet = 0
@@ -297,17 +298,18 @@ export const exportarPersonal = async ({ trabajadores, asistencia, desde, hasta 
     s2.sc(s2.r, 4, a.trabajador_cargo || '—', stC(f))
     s2.sc(s2.r, 5, hhmm(a.hora_entrada), stC(f))
     s2.sc(s2.r, 6, recesoMarcado(a), stC(f))
-    s2.sc(s2.r, 7, hhmm(a.hora_salida), stC(f))
-    s2.sc(s2.r, 8, r2(hrs), stR(f))
+    s2.sc(s2.r, 7, nombreTurno(turnoReceso(a)), stC(f))
+    s2.sc(s2.r, 8, hhmm(a.hora_salida), stC(f))
+    s2.sc(s2.r, 9, r2(hrs), stR(f))
     s2.nextRow(18)
   })
   for (let c = 0; c < NC2; c++) {
     if (c === 3) s2.sc(s2.r, c, `TOTAL  (${detalle.length} registros)`, st.totL)
-    else if (c === 8) s2.sc(s2.r, c, r1(totDet), st.totN)
+    else if (c === 9) s2.sc(s2.r, c, r1(totDet), st.totN)
     else s2.sc(s2.r, c, '', st.tot)
   }
   s2.nextRow(20)
-  const ws2 = s2.fin([5, 13, 12, 26, 16, 11, 13, 11, 14])
+  const ws2 = s2.fin([5, 13, 12, 26, 16, 11, 13, 13, 11, 14])
 
   // ── Hoja 3: matriz trabajador × semana ──
   const NC3 = semanas.length + 3
@@ -340,9 +342,39 @@ export const exportarPersonal = async ({ trabajadores, asistencia, desde, hasta 
   s3.nextRow(20)
   const ws3 = s3.fin([28, 16, ...semanas.map(() => 14), 12])
 
+  // ── Hoja 4: quién toma cada turno del receso global (solo si está activo) ──
+  const turnos = turnosGlobales()
+  let ws4 = null
+  if (turnos.length) {
+    const NC4 = 4 + turnos.length
+    const s4 = crearHoja(XLSX, NC4)
+    s4.title(`TURNOS DE RECESO — ${periodo}`)
+    s4.sep()
+    s4.secHdr(`  RECESO GLOBAL: ${turnos.map((t, i) => `TURNO ${i + 1} (${nombreTurno(t)})`).join('  ·  ')}`)
+    ;['Trabajador', 'Cargo', ...turnos.map((t, i) => `Días turno ${i + 1}\n${nombreTurno(t)}`), 'Sin marcar\nreceso', 'Turno\nhabitual']
+      .forEach((h, c) => s4.sc(s4.r, c, h, st.tbHdr))
+    s4.nextRow(40)
+    todos.filter((x) => x.dias > 0).forEach(({ w }, i) => {
+      const f = i % 2 === 0 ? C.WHITE : C.ALT
+      const regs = filtradas.filter((a) => a.trabajador_id === w.id)
+      const conteo = turnos.map((t) => regs.filter((a) => turnoReceso(a) === t).length)
+      const sinMarcar = regs.filter((a) => !a.receso_inicio).length
+      const max = Math.max(...conteo)
+      const habitual = max === 0 ? '—' : conteo.filter((n) => n === max).length > 1 ? 'Ambos' : nombreTurno(turnos[conteo.indexOf(max)])
+      s4.sc(s4.r, 0, w.nombre, stL(f))
+      s4.sc(s4.r, 1, w.cargo || '—', stC(f))
+      conteo.forEach((n, ti) => s4.sc(s4.r, 2 + ti, n, stC(f)))
+      s4.sc(s4.r, 2 + turnos.length, sinMarcar, sinMarcar ? st.amber : stC(f))
+      s4.sc(s4.r, 3 + turnos.length, habitual, { ...stC(f), font: font(true, C.DARK) })
+      s4.nextRow(18)
+    })
+    ws4 = s4.fin([28, 16, ...turnos.map(() => 14), 12, 14])
+  }
+
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, ws1, 'Resumen Personal')
   XLSX.utils.book_append_sheet(wb, ws2, 'Detalle Asistencia')
   XLSX.utils.book_append_sheet(wb, ws3, 'Horas por Semana')
+  if (ws4) XLSX.utils.book_append_sheet(wb, ws4, 'Turnos de Receso')
   XLSX.writeFile(wb, `personal_asistencia_${desde}_${hasta}.xlsx`)
 }
