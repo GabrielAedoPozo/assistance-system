@@ -7,7 +7,8 @@ const autenticado = esAdmin(Astro.cookies)
 ---
 
 <Layout title="Administrador">
-  <main class="max-w-4xl mx-auto px-4 py-6">
+  <link slot="head" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap" />
+  <main class="max-w-4xl mx-auto px-4 py-6 font-marca">
     <Administrador client:only="react" autenticado={autenticado} />
   </main>
 </Layout>

@@ -20,7 +20,7 @@ const EMPTY_FORM = {
 
 const DIAS_LV = { '1': 'Lunes', '2': 'Martes', '3': 'Miércoles', '4': 'Jueves', '5': 'Viernes' }
 
-const inputCls = 'w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white'
+const inputCls = 'w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 bg-white'
 
 const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
@@ -33,13 +33,41 @@ function CampoHora({ label, value, onChange }) {
   )
 }
 
-// Botón grande para regresar al punto de marcación
-const BotonVolver = () => (
-  <a href="/" title="Volver al punto de marcación"
-    className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-white border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50 hover:border-slate-400 transition-colors">
-    <i className="fa-solid fa-arrow-left text-blue-700" />Volver al registro
-  </a>
-)
+// Barra superior: logo, volver al punto de marcación y (con sesión) cerrar sesión
+function Barra({ onLogout }) {
+  return (
+    <header className="flex items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200 shadow-sm px-4 sm:px-5 py-3.5">
+      <div className="flex items-center gap-3 min-w-0">
+        <img src="/img/diway-logo.png" alt="Diway" className="h-7 w-auto shrink-0" />
+        <span className="hidden sm:block h-6 w-px bg-slate-200" />
+        <span className="hidden sm:block text-sm font-semibold text-slate-500 truncate">Panel de administración</span>
+      </div>
+      <div className="flex items-center gap-2 shrink-0">
+        <a href="/" title="Volver al punto de marcación"
+          className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-white border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50 hover:border-slate-400 transition-colors">
+          <i className="fa-solid fa-arrow-left text-red-600" /><span className="hidden sm:inline">Volver al registro</span><span className="sm:hidden">Volver</span>
+        </a>
+        {onLogout && (
+          <button onClick={onLogout} title="Cerrar sesión"
+            className="inline-flex items-center gap-2 h-10 px-3 sm:px-4 rounded-xl text-sm font-semibold text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors">
+            <i className="fa-solid fa-right-from-bracket" /><span className="hidden sm:inline">Salir</span>
+          </button>
+        )}
+      </div>
+    </header>
+  )
+}
+
+// Título de sección con acento rojo de la marca
+function Titulo({ children, extra }) {
+  return (
+    <h3 className="flex items-center gap-2.5 font-bold text-slate-900 text-lg">
+      <span className="w-1.5 h-5 rounded-full bg-red-600" />
+      {children}
+      {extra != null && <span className="px-2 py-0.5 rounded-full bg-slate-200/70 text-xs font-semibold text-slate-600">{extra}</span>}
+    </h3>
+  )
+}
 
 export default function Administrador({ autenticado }) {
   const [authed, setAuthed] = useState(autenticado)
@@ -181,6 +209,7 @@ export default function Administrador({ autenticado }) {
   }
 
   const toggleActivo = async (w) => {
+    if (w.activo && !confirm(`¿Desactivar a ${w.nombre}? No podrá marcar asistencia hasta que lo vuelvas a activar.`)) return
     try {
       await llamar(`/api/trabajadores/${w.id}`, { method: 'PATCH', body: JSON.stringify({ activo: !w.activo }) })
       load()
@@ -251,22 +280,22 @@ export default function Administrador({ autenticado }) {
   if (!authed) {
     return (
       <div className="space-y-6">
-        <BotonVolver />
-        <div className="w-full max-w-xs mx-auto mt-10 bg-white rounded-2xl shadow border border-slate-200 p-6 space-y-4">
+        <Barra />
+        <div className="w-full max-w-sm mx-auto mt-10 bg-white rounded-2xl shadow-sm border border-slate-200 p-7 space-y-5">
           <div className="text-center">
-            <div className="w-12 h-12 rounded-2xl bg-blue-100 flex items-center justify-center mx-auto mb-3">
-              <i className="fa-solid fa-lock text-blue-700 text-xl" />
+            <div className="w-12 h-12 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-3">
+              <i className="fa-solid fa-lock text-red-600 text-lg" />
             </div>
-            <h3 className="font-bold text-slate-800">Acceso Administrador</h3>
+            <h3 className="font-bold text-slate-900 text-lg">Acceso administrador</h3>
             <p className="text-xs text-slate-500 mt-1">Ingresa la contraseña para continuar</p>
           </div>
           <input type="password" value={pwd} onChange={(e) => setPwd(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
             placeholder="Contraseña" autoFocus
-            className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
           {pwdErr && <p className="text-xs text-red-500 text-center">{pwdErr}</p>}
           <button onClick={handleLogin} disabled={verifying}
-            className="w-full h-11 bg-blue-700 hover:bg-blue-800 text-white font-semibold rounded-xl transition-colors">
+            className="w-full h-11 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl transition-colors">
             {verifying ? 'Verificando…' : 'Ingresar'}
           </button>
         </div>
@@ -278,23 +307,18 @@ export default function Administrador({ autenticado }) {
 
   return (
     <div className="space-y-10">
-      <div className="flex items-center justify-between gap-4">
-        <BotonVolver />
-        <button onClick={handleLogout} className="text-sm text-slate-500 hover:text-red-600 transition-colors">
-          <i className="fa-solid fa-right-from-bracket mr-1.5" />Cerrar sesión
-        </button>
-      </div>
+      <Barra onLogout={handleLogout} />
 
       {err && <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-red-700 text-sm">{err}</div>}
 
       {/* ── Exportar reportes ─── */}
-      <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 sm:p-6">
+      <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-5 sm:p-6">
         <div className="flex items-center gap-3 mb-5">
-          <div className="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center shrink-0">
-            <i className="fa-solid fa-file-excel text-white" />
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center shrink-0">
+            <i className="fa-solid fa-file-excel text-emerald-600" />
           </div>
           <div>
-            <h3 className="font-bold text-slate-800">Exportar Reportes</h3>
+            <h3 className="font-bold text-slate-900">Exportar reportes</h3>
             <p className="text-xs text-slate-500">Selecciona el período y descarga el reporte</p>
           </div>
         </div>
@@ -302,13 +326,13 @@ export default function Administrador({ autenticado }) {
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">Desde</label>
             <input type="date" value={exportDesde} max={exportHasta} onChange={(e) => setExportDesde(e.target.value)}
-              className="border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white" />
+              className="border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 bg-white" />
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">Hasta</label>
             <input type="date" value={exportHasta} min={exportDesde} max={hoyLocal()}
               onChange={(e) => setExportHasta(e.target.value)}
-              className="border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white" />
+              className="border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 bg-white" />
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">Todo el personal</label>
@@ -330,11 +354,11 @@ export default function Administrador({ autenticado }) {
       <div>
         <div className="flex items-center justify-between gap-3 mb-5">
           <div>
-            <h3 className="font-bold text-slate-800 text-lg">Trabajadores</h3>
-            <p className="text-xs text-slate-500 mt-0.5">{trabajadores.length} registrado{trabajadores.length !== 1 ? 's' : ''}</p>
+            <Titulo extra={trabajadores.length}>Trabajadores</Titulo>
+            <p className="text-xs text-slate-500 mt-1 ml-4">Personal registrado en el sistema</p>
           </div>
           <button onClick={openCreate}
-            className="flex items-center gap-2 bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm">
+            className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-sm">
             <i className="fa-solid fa-plus" /> Nuevo trabajador
           </button>
         </div>
@@ -348,7 +372,7 @@ export default function Administrador({ autenticado }) {
             )}
             {trabajadores.map((w) => (
               <div key={w.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm px-4 sm:px-5 py-4 flex items-center gap-4 hover:border-slate-300 transition-colors">
-                <div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-sm shrink-0">
+                <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center text-red-600 font-bold text-sm shrink-0">
                   {w.nombre.charAt(0).toUpperCase()}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -370,7 +394,7 @@ export default function Administrador({ autenticado }) {
                       : <i className="fa-solid fa-file-excel text-xs" />}
                   </button>
                   <button onClick={() => showQr(w)} title="Ver QR"
-                    className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors">
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors">
                     <i className="fa-solid fa-qrcode text-xs" />
                   </button>
                   <button onClick={() => openEdit(w)} title="Editar"
@@ -392,9 +416,9 @@ export default function Administrador({ autenticado }) {
       <div>
         <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
           <div>
-            <h3 className="font-bold text-slate-800 text-lg">Historial de Asistencia</h3>
-            <p className="text-xs text-slate-500 mt-0.5">Mes actual · registro por trabajador y día</p>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-slate-500">
+            <Titulo>Historial de asistencia</Titulo>
+            <p className="text-xs text-slate-500 mt-1 ml-4">Mes actual · registro por trabajador y día</p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 ml-4 text-xs text-slate-500">
               <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-400" />Puntual</span>
               <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-400" />Tarde</span>
               <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full border border-amber-400" />Sin salida</span>
@@ -402,7 +426,7 @@ export default function Administrador({ autenticado }) {
           </div>
           <input type="text" value={asistFilter} onChange={(e) => setAsistFilter(e.target.value)}
             placeholder="Buscar trabajador…"
-            className="border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-48" />
+            className="border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 w-48" />
         </div>
         {loading && !asistencia.length ? <p className="text-sm text-slate-400">Cargando…</p> : (() => {
           const mesActual = inicioMes().slice(0, 7)
@@ -434,7 +458,7 @@ export default function Administrador({ autenticado }) {
                   <div key={id} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                     {/* Cabecera del trabajador */}
                     <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-xs shrink-0">
+                      <div className="w-8 h-8 rounded-lg bg-red-50 flex items-center justify-center text-red-600 font-bold text-xs shrink-0">
                         {nombre.charAt(0).toUpperCase()}
                       </div>
                       <span className="font-semibold text-slate-800 text-sm flex-1">{nombre}</span>
@@ -461,7 +485,7 @@ export default function Administrador({ autenticado }) {
                                   onClick={() => setSelectedDays((prev) => ({ ...prev, [id]: iso }))}
                                   className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
                                     active
-                                      ? 'bg-blue-700 text-white shadow-sm'
+                                      ? 'bg-red-600 text-white shadow-sm'
                                       : !r.hora_salida
                                         ? 'bg-slate-100 text-slate-500 border border-amber-300 hover:bg-amber-50'
                                         : esTarde(r)
@@ -579,7 +603,7 @@ export default function Administrador({ autenticado }) {
                           else ex[d] = { hora_ingreso: f.hora_ingreso, hora_salida: f.hora_salida }
                           return { ...f, excepciones_horario: ex }
                         })}
-                        className={`w-9 h-9 rounded-lg text-xs font-bold transition-colors ${active ? 'bg-blue-700 text-white shadow' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+                        className={`w-9 h-9 rounded-lg text-xs font-bold transition-colors ${active ? 'bg-red-600 text-white shadow' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
                       >{lbl}</button>
                     )
                   })}
@@ -601,7 +625,7 @@ export default function Administrador({ autenticado }) {
                 <div key={k} className="border border-slate-200 rounded-xl p-3 space-y-2">
                   <label className="flex items-center gap-2 cursor-pointer select-none">
                     <input type="checkbox" checked={workerForm[`trabaja_${k}`]} onChange={setCheck(`trabaja_${k}`)}
-                      className="w-4 h-4 accent-blue-600" />
+                      className="w-4 h-4 accent-red-600" />
                     <span className="text-xs font-semibold text-slate-600">¿Trabaja el {nombreDia}?</span>
                   </label>
                   {workerForm[`trabaja_${k}`] && (
@@ -643,7 +667,7 @@ export default function Administrador({ autenticado }) {
             <div className="flex gap-3 pt-1">
               <button onClick={() => setWorkerModal(null)} className="flex-1 h-10 border border-slate-300 rounded-xl text-sm text-slate-600 hover:bg-slate-50">Cancelar</button>
               <button onClick={saveWorker} disabled={workerSaving}
-                className="flex-1 h-10 bg-blue-700 hover:bg-blue-800 text-white font-semibold rounded-xl text-sm transition-colors">
+                className="flex-1 h-10 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl text-sm transition-colors">
                 {workerSaving ? 'Guardando…' : 'Guardar'}
               </button>
             </div>
@@ -669,7 +693,7 @@ export default function Administrador({ autenticado }) {
             <div className="flex gap-3">
               <button onClick={() => setAsistModal(null)} className="flex-1 h-10 border border-slate-300 rounded-xl text-sm text-slate-600 hover:bg-slate-50">Cancelar</button>
               <button onClick={saveAsist} disabled={asistSaving}
-                className="flex-1 h-10 bg-blue-700 hover:bg-blue-800 text-white font-semibold rounded-xl text-sm transition-colors">
+                className="flex-1 h-10 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl text-sm transition-colors">
                 {asistSaving ? 'Guardando…' : 'Guardar'}
               </button>
             </div>
@@ -693,7 +717,7 @@ export default function Administrador({ autenticado }) {
             <div className="flex gap-3">
               <button onClick={() => setQrWorker(null)} className="flex-1 h-10 border border-slate-300 rounded-xl text-sm text-slate-600 hover:bg-slate-50">Cerrar</button>
               <button onClick={printQr} disabled={!qrDataUrl || qrDataUrl === 'error'}
-                className="flex-1 h-10 bg-blue-700 hover:bg-blue-800 text-white font-semibold rounded-xl text-sm transition-colors">
+                className="flex-1 h-10 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl text-sm transition-colors">
                 <i className="fa-solid fa-print mr-2" />Imprimir
               </button>
             </div>

@@ -71,17 +71,21 @@ export default function QRScanner({ onScan }) {
   }
 
   return (
-    <div className="flex flex-col items-center gap-3">
-      <div className="relative w-72 h-72 rounded-2xl overflow-hidden bg-black shadow-lg">
+    <div className="flex flex-col items-center">
+      <div className="relative w-full max-w-80 aspect-square rounded-2xl overflow-hidden bg-slate-900">
         <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
+        {!active && (
+          <div className="absolute inset-0 flex items-center justify-center text-sm text-slate-400">
+            <i className="fa-solid fa-camera mr-2" />Abriendo cámara…
+          </div>
+        )}
         {active && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <div className="w-44 h-44 border-4 border-blue-400 rounded-xl opacity-70 animate-pulse" />
+            <div className="w-1/2 aspect-square border-4 border-red-500 rounded-xl opacity-80 animate-pulse" />
           </div>
         )}
       </div>
       <canvas ref={canvasRef} className="hidden" />
-      {active && <p className="text-sm text-slate-500 animate-pulse">Apunta la cámara al código QR</p>}
     </div>
   )
 }

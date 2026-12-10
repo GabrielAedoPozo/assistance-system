@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 const DIAS = [['1', 'Lunes'], ['2', 'Martes'], ['3', 'Miércoles'], ['4', 'Jueves'], ['5', 'Viernes'], ['6', 'Sábado'], ['0', 'Domingo']]
 
-const inputCls ='w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white'
+const inputCls ='w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 bg-white'
 
 function CampoHora({ label, value, onChange }) {
   return (
@@ -48,6 +48,8 @@ export default function HorarioGlobal({ trabajadores, config, llamar, onGuardado
   const avisar = (texto) => { setErr(null); setMsg(texto); setTimeout(() => setMsg(null), 4000) }
 
   const aplicarHorario = async () => {
+    const n = elegidos.size
+    if (!confirm(`Se reemplazará el horario de ${n} trabajador${n !== 1 ? 'es' : ''} por este. ¿Continuar?`)) return
     setAplicando(true); setErr(null); setMsg(null)
     try {
       await llamar('/api/configuracion', { method: 'PUT', body: JSON.stringify(form) })
@@ -73,8 +75,8 @@ export default function HorarioGlobal({ trabajadores, config, llamar, onGuardado
   return (
     <div>
       <div className="mb-5">
-        <h3 className="font-bold text-slate-800 text-lg">Horarios globales</h3>
-        <p className="text-xs text-slate-500 mt-0.5">Un mismo horario para todos o para los que elijas</p>
+        <h3 className="flex items-center gap-2.5 font-bold text-slate-900 text-lg"><span className="w-1.5 h-5 rounded-full bg-red-600" />Horarios globales</h3>
+        <p className="text-xs text-slate-500 mt-1 ml-4">Un mismo horario para todos o para los que elijas</p>
       </div>
 
       {msg && <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-emerald-700 text-sm mb-4">{msg}</div>}
@@ -85,10 +87,10 @@ export default function HorarioGlobal({ trabajadores, config, llamar, onGuardado
         <div className="p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-semibold text-slate-700">
-              <i className="fa-solid fa-clock mr-2 text-blue-700" />Entrada y salida por día
+              <i className="fa-solid fa-clock mr-2 text-red-600" />Entrada y salida por día
             </p>
             <button type="button" onClick={copiarLunes} disabled={!form.dias['1'].ingreso || !form.dias['1'].salida}
-              className="text-xs font-semibold text-blue-700 hover:text-blue-800 disabled:opacity-40">
+              className="text-xs font-semibold text-red-600 hover:text-red-700 disabled:opacity-40">
               Copiar lunes a todos
             </button>
           </div>
@@ -104,7 +106,7 @@ export default function HorarioGlobal({ trabajadores, config, llamar, onGuardado
                   {opcional ? (
                     <label className="flex items-center gap-2 cursor-pointer select-none text-sm text-slate-700">
                       <input type="checkbox" checked={x.trabaja} onChange={(e) => setDia(d, 'trabaja')(e.target.checked)}
-                        className="w-4 h-4 accent-blue-600" />
+                        className="w-4 h-4 accent-red-600" />
                       {nombre}
                     </label>
                   ) : <span className="text-sm text-slate-700">{nombre}</span>}
@@ -122,7 +124,7 @@ export default function HorarioGlobal({ trabajadores, config, llamar, onGuardado
             <div className="flex items-center justify-between mb-2">
               <label className="text-xs font-semibold text-slate-600">Aplicar a</label>
               <button type="button" onClick={() => setSeleccion(todos ? new Set() : new Set(activos.map((w) => w.id)))}
-                className="text-xs font-semibold text-blue-700 hover:text-blue-800">
+                className="text-xs font-semibold text-red-600 hover:text-red-700">
                 {todos ? 'Quitar todos' : 'Elegir todos'}
               </button>
             </div>
@@ -132,7 +134,7 @@ export default function HorarioGlobal({ trabajadores, config, llamar, onGuardado
               <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
                 {activos.map((w) => (
                   <button type="button" key={w.id} onClick={() => toggle(w.id)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${elegidos.has(w.id) ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${elegidos.has(w.id) ? 'bg-red-600 text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
                     {w.nombre}
                   </button>
                 ))}
@@ -140,7 +142,7 @@ export default function HorarioGlobal({ trabajadores, config, llamar, onGuardado
             )}
           </div>
           <button onClick={aplicarHorario} disabled={aplicando || !elegidos.size}
-            className="w-full h-10 bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition-colors">
+            className="w-full h-10 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition-colors">
             {aplicando ? 'Aplicando…' : `Aplicar a ${elegidos.size} trabajador${elegidos.size !== 1 ? 'es' : ''}`}
           </button>
         </div>

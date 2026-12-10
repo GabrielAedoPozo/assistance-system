@@ -14,3 +14,13 @@ export const calcHoras = ({ hora_entrada, hora_salida, receso_inicio, receso_fin
   if (receso_inicio && receso_fin) min -= Math.max(0, aMin(receso_fin) - aMin(receso_inicio))
   return Math.max(0, min / 60)
 }
+
+// Horario de un trabajador para una fecha 'YYYY-MM-DD' (sáb/dom propios, excepciones Lun–Vie); null si no trabaja
+export const horarioDelDia = (w, fecha) => {
+  const dia = new Date(fecha + 'T00:00:00Z').getUTCDay()
+  const par = (ingreso, salida) => (ingreso && salida ? { ingreso: ingreso.slice(0, 5), salida: salida.slice(0, 5) } : null)
+  if (dia === 6) return w.trabaja_sabado ? par(w.hora_ingreso_sabado || w.hora_ingreso, w.hora_salida_sabado || w.hora_salida) : null
+  if (dia === 0) return w.trabaja_domingo ? par(w.hora_ingreso_domingo || w.hora_ingreso, w.hora_salida_domingo || w.hora_salida) : null
+  const ex = (typeof w.excepciones_horario === 'string' ? JSON.parse(w.excepciones_horario) : w.excepciones_horario)?.[String(dia)]
+  return par(ex?.hora_ingreso || w.hora_ingreso, ex?.hora_salida || w.hora_salida)
+}

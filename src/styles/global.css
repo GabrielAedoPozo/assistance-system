@@ -3,4 +3,6 @@
 
 @theme {
   --font-sans: "Onest", ui-sans-serif, system-ui, sans-serif;
+  /* Fuente de marca (se carga en index.astro y admin.astro) */
+  --font-marca: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
 }

@@ -5,8 +5,9 @@ import Ingreso from '../components/Ingreso.jsx'
 ---
 
 <Layout title="Asistencia">
-  <main class="min-h-dvh flex flex-col px-4 py-6 sm:py-10">
-    <div class="flex-1 flex items-center justify-center">
+  <link slot="head" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap" />
+  <main class="min-h-dvh flex flex-col px-4 py-6 sm:py-10 font-marca">
+    <div class="flex-1 flex items-start sm:items-center justify-center">
       <Ingreso client:only="react" />
     </div>
     <footer class="text-center pt-8">
