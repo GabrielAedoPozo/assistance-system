@@ -28,16 +28,16 @@ export const POST = async ({ request }) => {
     )
     const estado = estadoDia(hoy)
     if (estado === 'sin_registro') return json({ error: 'Primero debes marcar tu entrada de hoy' }, 409)
-    if (estado === 'completo') return json({ error: 'Tu salida de hoy ya estaba registrada' }, 409)
+    if (estado === 'completo') return json({ error: 'Tu jornada de hoy ya fue terminada' }, 409)
 
     if (tipo === 'receso_inicio') {
-      if (hoy.receso_inicio) return json({ error: 'El receso de hoy ya fue marcado' }, 409)
+      if (hoy.receso_inicio) return json({ error: 'Tu salida a refrigerio de hoy ya fue marcada' }, 409)
       await query('UPDATE asistencia SET receso_inicio = ? WHERE id = ? AND receso_inicio IS NULL', [hora, hoy.id])
     } else if (tipo === 'receso_fin') {
-      if (estado !== 'en_receso') return json({ error: 'No hay un receso iniciado hoy' }, 409)
+      if (estado !== 'en_receso') return json({ error: 'No has marcado tu salida a refrigerio hoy' }, 409)
       await query('UPDATE asistencia SET receso_fin = ? WHERE id = ? AND receso_fin IS NULL', [hora, hoy.id])
     } else {
-      if (estado === 'en_receso') return json({ error: 'Primero marca el fin de tu receso' }, 409)
+      if (estado === 'en_receso') return json({ error: 'Primero marca tu regreso de refrigerio' }, 409)
       const horas = calcHoras({ ...hoy, hora_salida: hora })
       await query(
         'UPDATE asistencia SET hora_salida = ?, horas_trabajadas = ? WHERE id = ? AND hora_salida IS NULL',

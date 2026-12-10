@@ -1,19 +1,19 @@
 import { useEffect, useState } from 'react'
 import QRScanner from './QRScanner.jsx'
-import { api, hhmm, fmtHoras, recesoMarcado } from './formato.js'
+import { api, hhmm, recesoMarcado } from './formato.js'
 
 const ESTADO_BADGE = {
   sin_registro: { label: 'Sin registro hoy', cls: 'bg-slate-100 text-slate-600' },
   entrada: { label: 'Entrada registrada', cls: 'bg-emerald-100 text-emerald-700' },
-  en_receso: { label: 'En receso', cls: 'bg-amber-100 text-amber-700' },
+  en_receso: { label: 'En refrigerio', cls: 'bg-amber-100 text-amber-700' },
   completo: { label: 'Jornada completa', cls: 'bg-blue-100 text-blue-700' },
 }
 
 const TIPOS = {
   entrada: { pregunta: 'tu ingreso' },
-  receso_inicio: { pregunta: 'el inicio de tu receso', boton: 'Inicio de receso', icon: 'fa-mug-hot', cls: 'bg-amber-500 hover:bg-amber-600' },
-  receso_fin: { pregunta: 'el fin de tu receso' },
-  salida: { pregunta: 'tu salida', boton: 'Salida', icon: 'fa-right-from-bracket', cls: 'bg-blue-700 hover:bg-blue-800' },
+  receso_inicio: { pregunta: 'tu salida a refrigerio' },
+  receso_fin: { pregunta: 'tu regreso de refrigerio' },
+  salida: { pregunta: 'el fin de tu jornada' },
 }
 
 // Hora de Perú, igual que la que registra el servidor
@@ -47,9 +47,11 @@ export default function Ingreso() {
   const [msg, setMsg] = useState(null)
   const [err, setErr] = useState(null)
 
+  const [avisoJornada, setAvisoJornada] = useState(false)
+
   const reset = () => {
     setPhase('scan'); setQrToken(null); setTrabajador(null); setAsistencia(null)
-    setEstado(null); setMsg(null); setErr(null)
+    setEstado(null); setMsg(null); setErr(null); setAvisoJornada(false)
     setScanKey((k) => k + 1)
   }
 
@@ -80,9 +82,9 @@ export default function Ingreso() {
       const a = data.asistencia
       setMsg({
         entrada: `Entrada registrada: ${hhmm(a.hora_entrada)}`,
-        receso_inicio: `Inicio de receso: ${hhmm(a.receso_inicio)}`,
-        receso_fin: `Fin de receso: ${hhmm(a.receso_fin)}`,
-        salida: `Salida registrada: ${hhmm(a.hora_salida)} — ${fmtHoras(a.horas_trabajadas)}`,
+        receso_inicio: `Salida a refrigerio: ${hhmm(a.receso_inicio)}`,
+        receso_fin: `Regreso de refrigerio: ${hhmm(a.receso_fin)}`,
+        salida: `Jornada terminada: ${hhmm(a.hora_salida)}`,
       }[tipo])
       setAsistencia(data.asistencia); setPhase('done')
     } catch (e) {
@@ -145,18 +147,37 @@ export default function Ingreso() {
                   </button>
                 </div>
               </div>
+            ) : avisoJornada ? (
+              // Terminar la jornada sin haber marcado refrigerio: confirmar, porque después ya no se puede marcar
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-center space-y-3">
+                <i className="fa-solid fa-triangle-exclamation text-2xl text-amber-600" />
+                <p className="text-base font-bold text-slate-800">¿Seguro que terminas tu jornada?</p>
+                <p className="text-sm text-slate-600">
+                  No has marcado tu refrigerio. Si terminas la jornada, <strong>ya no podrás marcar nada más hoy</strong>.
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button onClick={() => setAvisoJornada(false)} disabled={loading}
+                    className="h-12 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 transition-colors disabled:opacity-50">
+                    No, volver
+                  </button>
+                  <button onClick={() => handleRegistrar('salida')} disabled={loading}
+                    className="h-12 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold transition-colors disabled:opacity-50">
+                    {loading ? 'Registrando…' : 'Sí, terminar jornada'}
+                  </button>
+                </div>
+              </div>
             ) : (
-              // Después de la entrada: elegir entre iniciar el receso o marcar la salida
+              // Después de la entrada: refrigerio es lo habitual (botón grande); terminar jornada pide confirmación
               <div className="rounded-xl border border-slate-200 bg-white p-4 text-center space-y-3">
                 <p className="text-base font-bold text-slate-800">¿Qué deseas marcar?</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {opciones.map((t) => (
-                    <button key={t} onClick={() => handleRegistrar(t)} disabled={loading}
-                      className={`h-12 rounded-xl text-white font-semibold transition-colors disabled:opacity-50 ${TIPOS[t].cls}`}>
-                      <i className={`fa-solid ${TIPOS[t].icon} mr-2`} />{TIPOS[t].boton}
-                    </button>
-                  ))}
-                </div>
+                <button onClick={() => handleRegistrar('receso_inicio')} disabled={loading}
+                  className="w-full h-14 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-base font-bold transition-colors disabled:opacity-50">
+                  <i className="fa-solid fa-utensils mr-2" />{loading ? 'Registrando…' : 'Salir a refrigerio'}
+                </button>
+                <button onClick={() => setAvisoJornada(true)} disabled={loading}
+                  className="w-full h-12 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-50 transition-colors disabled:opacity-50">
+                  <i className="fa-solid fa-house mr-2" />Terminar jornada
+                </button>
                 <button onClick={reset} disabled={loading} className="w-full h-10 text-sm text-slate-500 hover:text-slate-700 underline">
                   Cancelar
                 </button>
