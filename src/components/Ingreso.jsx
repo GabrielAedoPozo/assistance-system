@@ -278,7 +278,7 @@ export default function Ingreso() {
           </div>
           <LineaDelDia asistencia={asistencia} siguiente={null} />
           <button onClick={reset}
-            className="w-full h-12 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-xl transition-colors">
+            className="w-full h-12 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl transition-colors">
             Siguiente trabajador
           </button>
         </div>
