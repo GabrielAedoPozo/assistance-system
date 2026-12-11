@@ -1,20 +1,19 @@
 import { useEffect, useState } from 'react'
 import QRScanner from './QRScanner.jsx'
-import { api, hhmm, recesoMarcado } from './formato.js'
+import { api, hhmm } from './formato.js'
 
-const ESTADO_BADGE = {
-  sin_registro: { label: 'Sin registro hoy', cls: 'bg-slate-100 text-slate-600' },
-  entrada: { label: 'Entrada registrada', cls: 'bg-emerald-100 text-emerald-700' },
-  en_receso: { label: 'En refrigerio', cls: 'bg-amber-100 text-amber-700' },
-  completo: { label: 'Jornada completa', cls: 'bg-blue-100 text-blue-700' },
+// Cada marcación con su nombre grande, color e ícono propios, para que se entienda de un vistazo
+const ACCIONES = {
+  entrada: { titulo: 'ENTRADA', detalle: 'Empiezas tu jornada', icono: 'fa-right-to-bracket', fondo: 'bg-emerald-600', boton: 'bg-emerald-600 hover:bg-emerald-700', hecho: 'ENTRADA REGISTRADA' },
+  receso_inicio: { titulo: 'INICIO DE REFRIGERIO', detalle: 'Sales a almorzar', icono: 'fa-utensils', fondo: 'bg-amber-500', boton: 'bg-amber-500 hover:bg-amber-600', hecho: 'INICIO DE REFRIGERIO REGISTRADO' },
+  receso_fin: { titulo: 'FIN DE REFRIGERIO', detalle: 'Regresas de almorzar', icono: 'fa-door-open', fondo: 'bg-sky-600', boton: 'bg-sky-600 hover:bg-sky-700', hecho: 'FIN DE REFRIGERIO REGISTRADO' },
+  salida: { titulo: 'SALIDA', detalle: 'Terminas tu jornada del día', icono: 'fa-house', fondo: 'bg-slate-800', boton: 'bg-slate-800 hover:bg-slate-900', hecho: 'SALIDA REGISTRADA' },
 }
 
-const TIPOS = {
-  entrada: { pregunta: 'tu ingreso' },
-  receso_inicio: { pregunta: 'tu salida a refrigerio' },
-  receso_fin: { pregunta: 'tu regreso de refrigerio' },
-  salida: { pregunta: 'el fin de tu jornada' },
-}
+// Orden del día y el campo donde queda cada marca
+const PASOS_DIA = [['entrada', 'Entrada', 'hora_entrada'], ['receso_inicio', 'Inicio refrigerio', 'receso_inicio'], ['receso_fin', 'Fin refrigerio', 'receso_fin'], ['salida', 'Salida', 'hora_salida']]
+
+const MINUTOS_ENTRE_MARCAS = 5
 
 // Hora de Perú, igual que la que registra el servidor
 function Reloj() {
@@ -35,7 +34,29 @@ function Reloj() {
   )
 }
 
-const PASOS = [['fa-qrcode', 'Muestra tu QR'], ['fa-hand-pointer', 'Elige qué marcar'], ['fa-check', 'Confirma']]
+// Línea del día: qué ya marcó (con hora), qué toca ahora y qué falta
+function LineaDelDia({ asistencia, siguiente }) {
+  return (
+    <ol className="grid grid-cols-4 gap-1">
+      {PASOS_DIA.map(([tipo, texto, campo]) => {
+        const hora = asistencia?.[campo]
+        const actual = tipo === siguiente
+        return (
+          <li key={tipo} className="flex flex-col items-center text-center gap-1">
+            <span className={`w-8 h-8 rounded-full flex items-center justify-center text-xs ${
+              hora ? 'bg-emerald-100 text-emerald-700' : actual ? `${ACCIONES[tipo].fondo} text-white ring-4 ring-offset-1 ring-slate-200` : 'bg-slate-100 text-slate-300'}`}>
+              <i className={`fa-solid ${hora ? 'fa-check' : ACCIONES[tipo].icono}`} />
+            </span>
+            <span className={`text-[10px] leading-tight ${actual ? 'font-bold text-slate-900' : 'text-slate-500'}`}>{texto}</span>
+            <span className="text-[10px] font-semibold text-slate-700 h-3">{hora ? hhmm(hora) : actual ? 'ahora' : ''}</span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+const PASOS = [['fa-qrcode', 'Muestra tu QR'], ['fa-eye', 'Mira qué vas a marcar'], ['fa-check', 'Confirma']]
 
 // Pantalla del punto de marcación (tablet o celular en la entrada)
 export default function Ingreso() {
@@ -46,17 +67,16 @@ export default function Ingreso() {
   const [asistencia, setAsistencia] = useState(null)
   const [estado, setEstado] = useState(null)
   const [loading, setLoading] = useState(false)
-  const [msg, setMsg] = useState(null)
+  const [hecho, setHecho] = useState(null)
   const [err, setErr] = useState(null)
 
   const [horario, setHorario] = useState(null)
   const [ahora, setAhora] = useState(null)
-  const [avisoJornada, setAvisoJornada] = useState(false)
-  const [avisoRefrigerio, setAvisoRefrigerio] = useState(false)
+  const [sinRefrigerio, setSinRefrigerio] = useState(false)
 
   const reset = () => {
     setPhase('scan'); setQrToken(null); setTrabajador(null); setAsistencia(null)
-    setEstado(null); setMsg(null); setErr(null); setAvisoJornada(false); setAvisoRefrigerio(false)
+    setEstado(null); setHecho(null); setErr(null); setSinRefrigerio(false)
     setHorario(null); setAhora(null)
     setScanKey((k) => k + 1)
   }
@@ -76,24 +96,30 @@ export default function Ingreso() {
     }
   }
 
-  // Qué puede marcar ahora: entrada → inicio de receso (o salida si no toma receso) → fin de receso → salida
-  const opciones = estado === 'sin_registro' ? ['entrada']
-    : estado === 'en_receso' ? ['receso_fin']
-    : estado === 'entrada' ? (asistencia?.receso_inicio ? ['salida'] : ['receso_inicio', 'salida'])
-    : []
+  // Lo que toca marcar ahora: entrada → inicio de refrigerio → fin de refrigerio → salida
+  const siguiente = estado === 'sin_registro' ? 'entrada'
+    : estado === 'en_receso' ? 'receso_fin'
+    : estado === 'entrada' ? (asistencia?.receso_inicio ? 'salida' : 'receso_inicio')
+    : null
+  // Quien no toma refrigerio puede marcar su salida directamente (con aviso)
+  const accion = sinRefrigerio ? 'salida' : siguiente
 
-  // Marcas que probablemente son un error (doble escaneo, botón equivocado): se avisa antes de registrar
   const aMin = (t) => { const [h, m] = String(t).split(':').map(Number); return h * 60 + m }
   const minutosDesde = (t) => (ahora && t ? aMin(ahora) - aMin(t) : null)
+
+  // Doble escaneo: si su última marca fue hace menos de 5 min, no se ofrece marcar nada (el servidor también lo bloquea)
+  const ultima = [...PASOS_DIA].reverse().find(([, , campo]) => asistencia?.[campo])
+  const recienMarcado = ultima && minutosDesde(asistencia[ultima[2]]) < MINUTOS_ENTRE_MARCAS
+
+  // Marcas que probablemente son un error: se avisa antes de registrar
   const advertencia = (tipo) => {
     const desdeEntrada = minutosDesde(asistencia?.hora_entrada)
-    const desdeRefrigerio = minutosDesde(asistencia?.receso_inicio)
     if (tipo === 'receso_inicio' && desdeEntrada !== null && desdeEntrada < 60)
-      return `Marcaste tu entrada hace solo ${desdeEntrada} min (${hhmm(asistencia.hora_entrada)}). ¿Seguro que ya sales a refrigerio?`
-    if (tipo === 'receso_fin' && desdeRefrigerio !== null && desdeRefrigerio < 15)
-      return `Saliste a refrigerio hace solo ${desdeRefrigerio} min (${hhmm(asistencia.receso_inicio)}). ¿Seguro que ya regresaste?`
+      return `Marcaste tu entrada hace solo ${desdeEntrada} min. ¿Seguro que ya sales a refrigerio?`
     if (tipo === 'salida' && horario?.salida && ahora && aMin(ahora) < aMin(horario.salida) - 30)
-      return `Tu hora de salida hoy es ${horario.salida} y son las ${ahora}. Si terminas tu jornada ahora, ya no podrás marcar nada más hoy.`
+      return `Tu hora de salida hoy es ${horario.salida} y son las ${ahora}. Después de marcar la salida ya no podrás marcar nada más hoy.`
+    if (tipo === 'salida' && !asistencia?.receso_inicio)
+      return 'No has marcado tu refrigerio. Después de marcar la salida ya no podrás marcar nada más hoy.'
     return null
   }
 
@@ -102,19 +128,16 @@ export default function Ingreso() {
     try {
       const data = await api('/api/marcar', { method: 'POST', body: JSON.stringify({ qrToken, tipo }) })
       const a = data.asistencia
-      setMsg({
-        entrada: `Entrada registrada: ${hhmm(a.hora_entrada)}`,
-        receso_inicio: `Salida a refrigerio: ${hhmm(a.receso_inicio)}`,
-        receso_fin: `Regreso de refrigerio: ${hhmm(a.receso_fin)}`,
-        salida: `Jornada terminada: ${hhmm(a.hora_salida)}`,
-      }[tipo])
-      setAsistencia(data.asistencia); setPhase('done')
+      setHecho({ tipo, hora: hhmm({ entrada: a.hora_entrada, receso_inicio: a.receso_inicio, receso_fin: a.receso_fin, salida: a.hora_salida }[tipo]) })
+      setAsistencia(a); setPhase('done')
     } catch (e) {
-      setErr({ titulo: 'No se pudo registrar', mensaje: e.message }); setPhase('error')
+      setErr({ titulo: 'No se registró', mensaje: e.message }); setPhase('error')
     } finally {
       setLoading(false)
     }
   }
+
+  const A = accion && ACCIONES[accion]
 
   return (
     <div className="w-full max-w-md flex flex-col gap-5">
@@ -152,119 +175,96 @@ export default function Ingreso() {
 
       {phase === 'confirm' && trabajador && (
         <div className="w-full bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden">
-          <div className="bg-slate-800 px-5 py-4 text-white">
-            <p className="font-bold text-lg">{trabajador.nombre}</p>
-            <p className="text-sm text-slate-300">{trabajador.cargo || 'Sin cargo'}</p>
+          <div className="px-5 pt-4 pb-3 text-center">
+            <p className="text-lg font-bold text-slate-900">{trabajador.nombre}</p>
+            <p className="text-sm text-slate-500">{trabajador.cargo || 'Sin cargo'}</p>
           </div>
-          <div className="px-6 py-5 space-y-4">
-            <span className={`px-3 py-1 rounded-full text-xs font-semibold ${ESTADO_BADGE[estado]?.cls}`}>
-              {ESTADO_BADGE[estado]?.label}
-            </span>
-            {asistencia?.hora_entrada && (
-              <div className="text-sm text-slate-600 space-y-0.5">
-                <p>Entrada: <span className="font-semibold">{hhmm(asistencia.hora_entrada)}</span></p>
-                {asistencia.receso_inicio && <p>Receso: <span className="font-semibold">{recesoMarcado(asistencia)}</span></p>}
-                {asistencia.hora_salida && <p>Salida: <span className="font-semibold">{hhmm(asistencia.hora_salida)}</span></p>}
+          <div className="px-5 pb-4">
+            <LineaDelDia asistencia={asistencia} siguiente={recienMarcado ? null : accion} />
+          </div>
+
+          {estado === 'completo' ? (
+            // Ya marcó todo
+            <div className="px-6 pb-6 pt-2 text-center space-y-4">
+              <div className="rounded-2xl bg-slate-100 px-4 py-5">
+                <i className="fa-solid fa-circle-check text-3xl text-emerald-600" />
+                <p className="mt-2 text-xl font-extrabold text-slate-900">YA MARCASTE TODO HOY</p>
+                <p className="text-sm text-slate-500 mt-1">Tu jornada de hoy está completa. No hace falta volver a marcar.</p>
               </div>
-            )}
-            {estado === 'completo' ? (
-              <>
-                <p className="text-sm text-slate-500 italic">Jornada ya completada hoy.</p>
-                <button onClick={reset} className="w-full h-10 text-sm text-slate-500 hover:text-slate-700 underline">
-                  Volver
-                </button>
-              </>
-            ) : opciones.length === 1 ? (
-              // Confirmación antes de marcar: evita marcas dobles o por un escaneo accidental
-              <div className={`rounded-xl border p-4 text-center space-y-3 ${advertencia(opciones[0]) ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-white'}`}>
-                {advertencia(opciones[0]) && (
-                  <p className="text-sm text-amber-800">
-                    <i className="fa-solid fa-triangle-exclamation mr-1.5 text-amber-600" />{advertencia(opciones[0])}
+              <button onClick={reset} className="w-full h-12 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-semibold">Listo</button>
+            </div>
+          ) : recienMarcado ? (
+            // Doble escaneo: acaba de marcar, no se ofrece nada
+            <div className="px-6 pb-6 pt-2 text-center space-y-4">
+              <div className="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-5">
+                <i className="fa-solid fa-circle-check text-3xl text-emerald-600" />
+                <p className="mt-2 text-xl font-extrabold text-slate-900">YA MARCASTE TU {ACCIONES[ultima[0]].titulo}</p>
+                <p className="text-sm text-slate-600 mt-1">
+                  Quedó registrada a las <strong>{hhmm(asistencia[ultima[2]])}</strong>. No hace falta volver a marcar.
+                </p>
+                {siguiente && (
+                  <p className="text-sm text-slate-500 mt-2">
+                    Lo siguiente que marcarás es: <strong>{ACCIONES[siguiente].titulo}</strong>
                   </p>
                 )}
-                <p className="text-base font-bold text-slate-800">
-                  ¿Estás seguro de marcar {TIPOS[opciones[0]].pregunta}?
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  <button onClick={reset} disabled={loading}
-                    className="h-11 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-50 transition-colors disabled:opacity-50">
-                    No, cancelar
-                  </button>
-                  <button onClick={() => handleRegistrar(opciones[0])} disabled={loading}
-                    className="h-11 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold transition-colors disabled:opacity-50">
-                    {loading ? 'Registrando…' : 'Sí, marcar'}
-                  </button>
-                </div>
               </div>
-            ) : avisoJornada ? (
-              // Terminar la jornada sin haber marcado refrigerio: confirmar, porque después ya no se puede marcar
-              <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-center space-y-3">
-                <i className="fa-solid fa-triangle-exclamation text-2xl text-amber-600" />
-                <p className="text-base font-bold text-slate-800">¿Seguro que terminas tu jornada?</p>
-                <p className="text-sm text-slate-600">
-                  No has marcado tu refrigerio. Si terminas la jornada, <strong>ya no podrás marcar nada más hoy</strong>.
-                </p>
-                {advertencia('salida') && <p className="text-sm font-semibold text-amber-800">{advertencia('salida')}</p>}
-                <div className="grid grid-cols-2 gap-2">
-                  <button onClick={() => setAvisoJornada(false)} disabled={loading}
-                    className="h-12 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 transition-colors disabled:opacity-50">
-                    No, volver
-                  </button>
-                  <button onClick={() => handleRegistrar('salida')} disabled={loading}
-                    className="h-12 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold transition-colors disabled:opacity-50">
-                    {loading ? 'Registrando…' : 'Sí, terminar jornada'}
-                  </button>
-                </div>
+              <button onClick={reset} className="w-full h-12 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-semibold">Entendido</button>
+            </div>
+          ) : A && (
+            <div className="px-6 pb-6 space-y-4">
+              {/* Lo que se va a marcar, en grande */}
+              <div className={`rounded-2xl ${A.fondo} text-white px-4 py-6 text-center`}>
+                <p className="text-xs font-semibold uppercase opacity-80">Vas a marcar</p>
+                <i className={`fa-solid ${A.icono} text-4xl mt-3`} />
+                <p className="mt-2 text-3xl font-extrabold leading-tight">{A.titulo}</p>
+                <p className="mt-1 text-sm opacity-90">{A.detalle} · {ahora}</p>
               </div>
-            ) : avisoRefrigerio ? (
-              // Refrigerio muy poco después de la entrada: suele ser un segundo escaneo por error
-              <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-center space-y-3">
-                <i className="fa-solid fa-triangle-exclamation text-2xl text-amber-600" />
-                <p className="text-base font-bold text-slate-800">¿Seguro que sales a refrigerio?</p>
-                <p className="text-sm text-slate-600">{advertencia('receso_inicio')}</p>
-                <div className="grid grid-cols-2 gap-2">
-                  <button onClick={reset} disabled={loading}
-                    className="h-12 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 transition-colors disabled:opacity-50">
-                    No, cancelar
-                  </button>
-                  <button onClick={() => handleRegistrar('receso_inicio')} disabled={loading}
-                    className="h-12 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold transition-colors disabled:opacity-50">
-                    {loading ? 'Registrando…' : 'Sí, salir a refrigerio'}
-                  </button>
+
+              {advertencia(accion) && (
+                <div className="rounded-xl bg-amber-50 border-2 border-amber-300 px-4 py-3 text-sm text-amber-900">
+                  <i className="fa-solid fa-triangle-exclamation mr-1.5 text-amber-600" />{advertencia(accion)}
                 </div>
-              </div>
-            ) : (
-              // Después de la entrada: refrigerio es lo habitual (botón grande); terminar jornada pide confirmación
-              <div className="rounded-xl border border-slate-200 bg-white p-4 text-center space-y-3">
-                <p className="text-base font-bold text-slate-800">¿Qué deseas marcar?</p>
-                <button onClick={() => (advertencia('receso_inicio') ? setAvisoRefrigerio(true) : handleRegistrar('receso_inicio'))} disabled={loading}
-                  className="w-full h-14 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-base font-bold transition-colors disabled:opacity-50">
-                  <i className="fa-solid fa-utensils mr-2" />{loading ? 'Registrando…' : 'Salir a refrigerio'}
-                </button>
-                <button onClick={() => setAvisoJornada(true)} disabled={loading}
-                  className="w-full h-12 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-50 transition-colors disabled:opacity-50">
-                  <i className="fa-solid fa-house mr-2" />Terminar jornada
-                </button>
-                <button onClick={reset} disabled={loading} className="w-full h-10 text-sm text-slate-500 hover:text-slate-700 underline">
+              )}
+
+              <button onClick={() => handleRegistrar(accion)} disabled={loading}
+                className={`w-full min-h-16 px-4 rounded-2xl text-white text-lg font-extrabold transition-colors disabled:opacity-50 ${A.boton}`}>
+                {loading ? 'Registrando…' : <><i className="fa-solid fa-check mr-2" />MARCAR {A.titulo}</>}
+              </button>
+
+              <div className="flex items-center justify-between gap-3">
+                <button onClick={reset} disabled={loading} className="h-10 text-sm text-slate-500 hover:text-slate-800 underline">
                   Cancelar
                 </button>
+                {siguiente === 'receso_inicio' && !sinRefrigerio && (
+                  <button onClick={() => setSinRefrigerio(true)} disabled={loading} className="h-10 text-sm text-slate-500 hover:text-slate-800 underline">
+                    Hoy no tomo refrigerio, marcar salida
+                  </button>
+                )}
+                {sinRefrigerio && (
+                  <button onClick={() => setSinRefrigerio(false)} disabled={loading} className="h-10 text-sm text-slate-500 hover:text-slate-800 underline">
+                    Volver a refrigerio
+                  </button>
+                )}
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       )}
 
-      {phase === 'done' && (
-        <div className="w-full bg-white rounded-2xl shadow-md border border-emerald-200 overflow-hidden">
-          <div className="bg-emerald-600 px-5 py-4 text-white text-center">
-            <i className="fa-solid fa-circle-check text-3xl mb-1" />
-            <p className="font-bold text-lg mt-1">{trabajador?.nombre}</p>
+      {phase === 'done' && hecho && (
+        <div className="w-full bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden">
+          <div className={`${ACCIONES[hecho.tipo].fondo} px-5 py-7 text-white text-center`}>
+            <i className="fa-solid fa-circle-check text-5xl" />
+            <p className="mt-3 text-2xl font-extrabold leading-tight">{ACCIONES[hecho.tipo].hecho}</p>
+            <p className="mt-1 text-4xl font-extrabold">{hecho.hora}</p>
           </div>
           <div className="px-6 py-5 text-center space-y-4">
-            <p className="text-emerald-700 font-semibold">{msg}</p>
+            <p className="text-lg font-bold text-slate-900">{trabajador?.nombre}</p>
+            <LineaDelDia asistencia={asistencia} siguiente={null} />
+            <p className="text-sm text-slate-500">Listo, no necesitas volver a marcar.</p>
             <button onClick={reset}
-              className="w-full h-11 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl transition-colors">
-              Escanear siguiente
+              className="w-full h-12 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl transition-colors">
+              Siguiente trabajador
             </button>
           </div>
         </div>

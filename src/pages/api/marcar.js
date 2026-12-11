@@ -1,6 +1,6 @@
 import { query } from '../../lib/db.js'
-import { peruNow } from '../../lib/tiempo.js'
-import { estadoDia, calcHoras } from '../../lib/asistencia.js'
+import { peruNow, aMin } from '../../lib/tiempo.js'
+import { estadoDia, calcHoras, ultimaMarca, MINUTOS_ENTRE_MARCAS } from '../../lib/asistencia.js'
 import { json, leerJson } from '../../lib/http.js'
 
 const TIPOS = ['entrada', 'receso_inicio', 'receso_fin', 'salida']
@@ -29,6 +29,11 @@ export const POST = async ({ request }) => {
     const estado = estadoDia(hoy)
     if (estado === 'sin_registro') return json({ error: 'Primero debes marcar tu entrada de hoy' }, 409)
     if (estado === 'completo') return json({ error: 'Tu jornada de hoy ya fue terminada' }, 409)
+
+    // Doble escaneo: una marca a menos de 5 min de la anterior casi siempre es un error, no se registra
+    const ultima = ultimaMarca(hoy)
+    if (ultima && aMin(hora) - aMin(ultima.hora) < MINUTOS_ENTRE_MARCAS)
+      return json({ error: `Acabas de marcar tu ${ultima.nombre} a las ${ultima.hora.slice(0, 5)}. No hace falta volver a marcar.` }, 409)
 
     if (tipo === 'receso_inicio') {
       if (hoy.receso_inicio) return json({ error: 'Tu salida a refrigerio de hoy ya fue marcada' }, 409)

@@ -24,3 +24,17 @@ export const horarioDelDia = (w, fecha) => {
   const ex = (typeof w.excepciones_horario === 'string' ? JSON.parse(w.excepciones_horario) : w.excepciones_horario)?.[String(dia)]
   return par(ex?.hora_ingreso || w.hora_ingreso, ex?.hora_salida || w.hora_salida)
 }
+
+// Minutos mínimos entre dos marcas del mismo día (evita el doble escaneo)
+export const MINUTOS_ENTRE_MARCAS = 5
+
+// Última marca del día: { tipo, nombre, hora }
+export const ultimaMarca = (a) => {
+  if (!a) return null
+  const marcas = [
+    ['entrada', 'ENTRADA', a.hora_entrada], ['receso_inicio', 'INICIO DE REFRIGERIO', a.receso_inicio],
+    ['receso_fin', 'FIN DE REFRIGERIO', a.receso_fin], ['salida', 'SALIDA', a.hora_salida],
+  ].filter(([, , h]) => h)
+  const [tipo, nombre, hora] = marcas.at(-1) || []
+  return tipo ? { tipo, nombre, hora: String(hora) } : null
+}
