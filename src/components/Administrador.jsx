@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   api, hhmm, toDateStr, fmtFecha, fmtHoras, hoyLocal, inicioMes, mondayOf,
   calcTardanzaMin, esTarde, recesoProgramado, recesoMarcado, calcHrsEfectivas, getExcepciones, DESCUENTO_TARDANZA_H,
@@ -131,6 +131,19 @@ export default function Administrador({ autenticado }) {
 
   useEffect(() => { if (authed) load() }, [authed, desdeCarga])
 
+  // Al volver a la pestaña del navegador (el panel suele quedar abierto horas o días): datos al día
+  // y, si nadie lo cambió a mano, el "Hasta" del reporte pasa a hoy
+  const hastaManual = useRef(false)
+  useEffect(() => {
+    const alVolver = () => {
+      if (document.visibilityState !== 'visible' || !authed) return
+      if (!hastaManual.current) setExportHasta(hoyLocal())
+      load()
+    }
+    document.addEventListener('visibilitychange', alVolver)
+    return () => document.removeEventListener('visibilitychange', alVolver)
+  })
+
   const handleLogin = async () => {
     setVerifying(true); setPwdErr(null)
     try {
@@ -261,10 +274,24 @@ export default function Administrador({ autenticado }) {
     win.document.close()
   }
 
+  // El Excel se arma con datos recién pedidos al servidor, no con los que se cargaron al abrir el panel
+  // (si el panel quedó abierto desde temprano, faltarían las marcaciones hechas después)
+  const datosFrescos = async () => {
+    const [tw, as] = await Promise.all([
+      llamar('/api/trabajadores'),
+      llamar(`/api/asistencia?desde=${exportDesde}&hasta=${exportHasta}`),
+    ])
+    setTrabajadores(tw)
+    return { tw, as }
+  }
+
   const handleExportarTrabajador = async (w) => {
     if (exportandoId !== null) return
     setExportandoId(w.id)
-    try { await exportarTrabajador({ trabajador: w, asistencia, desde: exportDesde, hasta: exportHasta }) }
+    try {
+      const { tw, as } = await datosFrescos()
+      await exportarTrabajador({ trabajador: tw.find((t) => t.id === w.id) || w, asistencia: as, desde: exportDesde, hasta: exportHasta })
+    }
     catch (e) { setErr('No se pudo generar el Excel: ' + e.message) }
     finally { setExportandoId(null) }
   }
@@ -272,7 +299,10 @@ export default function Administrador({ autenticado }) {
   const handleExportarPersonal = async () => {
     if (exportando) return
     setExportando(true)
-    try { await exportarPersonal({ trabajadores, asistencia, desde: exportDesde, hasta: exportHasta }) }
+    try {
+      const { tw, as } = await datosFrescos()
+      await exportarPersonal({ trabajadores: tw, asistencia: as, desde: exportDesde, hasta: exportHasta })
+    }
     catch (e) { setErr('No se pudo generar el Excel: ' + e.message) }
     finally { setExportando(false) }
   }
@@ -331,7 +361,7 @@ export default function Administrador({ autenticado }) {
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">Hasta</label>
             <input type="date" value={exportHasta} min={exportDesde} max={hoyLocal()}
-              onChange={(e) => setExportHasta(e.target.value)}
+              onChange={(e) => { hastaManual.current = true; setExportHasta(e.target.value) }}
               className="border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 bg-white" />
           </div>
           <div>
