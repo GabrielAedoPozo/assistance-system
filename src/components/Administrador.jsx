@@ -95,6 +95,7 @@ export default function Administrador({ autenticado }) {
   const [qrDataUrl, setQrDataUrl] = useState(null)
   const [asistFilter, setAsistFilter] = useState('')
   const [selectedDays, setSelectedDays] = useState({})
+  const [histAbierto, setHistAbierto] = useState({})
 
   const [exportDesde, setExportDesde] = useState(inicioMes)
   const [exportHasta, setExportHasta] = useState(hoyLocal)
@@ -447,7 +448,7 @@ export default function Administrador({ autenticado }) {
         <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
           <div>
             <Titulo>Historial de asistencia</Titulo>
-            <p className="text-xs text-slate-500 mt-1 ml-4">Mes actual · registro por trabajador y día</p>
+            <p className="text-xs text-slate-500 mt-1 ml-4">Mes actual · toca un trabajador para ver sus días</p>
             <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 ml-4 text-xs text-slate-500">
               <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-400" />Puntual</span>
               <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-400" />Tarde</span>
@@ -486,9 +487,10 @@ export default function Administrador({ autenticado }) {
 
                 return (
                   <div key={id} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                    {/* Cabecera del trabajador */}
-                    <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-red-50 flex items-center justify-center text-red-600 font-bold text-xs shrink-0">
+                    {/* Cabecera del trabajador: pestaña que abre/cierra el detalle */}
+                    <button onClick={() => setHistAbierto((s) => ({ ...s, [id]: !s[id] }))}
+                      className={`w-full px-5 py-3.5 flex items-center gap-3 text-left transition-colors hover:bg-slate-50 ${histAbierto[id] ? 'bg-slate-50 border-b border-slate-200' : ''}`}>
+                      <div className="w-8 h-8 rounded-full bg-red-50 flex items-center justify-center text-red-600 font-bold text-xs shrink-0">
                         {nombre.charAt(0).toUpperCase()}
                       </div>
                       <span className="font-semibold text-slate-800 text-sm flex-1">{nombre}</span>
@@ -496,8 +498,10 @@ export default function Administrador({ autenticado }) {
                         <p className="text-xs font-bold text-slate-700">{fmtHoras(Math.round(totalHrs * 10) / 10)}</p>
                         <p className="text-xs text-slate-400">{recs.length} día{recs.length !== 1 ? 's' : ''}</p>
                       </div>
-                    </div>
+                      <i className={`fa-solid fa-chevron-down text-xs text-slate-400 shrink-0 transition-transform ${histAbierto[id] ? 'rotate-180' : ''}`} />
+                    </button>
 
+                    {histAbierto[id] && (<>
                     {/* Chips agrupados por semana */}
                     <div className="px-5 pt-4 pb-3 space-y-3.5">
                       {semanaKeys.map((wk, wi) => (
@@ -585,6 +589,7 @@ export default function Administrador({ autenticado }) {
                         </div>
                       </div>
                     )}
+                    </>)}
                   </div>
                 )
               })}
