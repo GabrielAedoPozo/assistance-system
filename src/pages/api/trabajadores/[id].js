@@ -21,3 +21,20 @@ export const PATCH = async ({ params, request }) => {
   await query('UPDATE trabajadores SET activo = ? WHERE id = ?', [activo ? 1 : 0, params.id])
   return devolver(params.id)
 }
+
+// Eliminar el perfil. ?historial=conservar: se oculta y su QR deja de servir, sus marcaciones quedan en el historial.
+// ?historial=borrar: se borra el perfil con todas sus marcaciones (no se puede deshacer).
+export const DELETE = async ({ params, url }) => {
+  const modo = url.searchParams.get('historial')
+  if (!['conservar', 'borrar'].includes(modo)) return json({ error: 'Indica si se conserva o se borra el historial' }, 400)
+  const [w] = await query('SELECT id FROM trabajadores WHERE id = ? AND eliminado = 0', [params.id])
+  if (!w) return json({ error: 'Trabajador no encontrado' }, 404)
+  if (modo === 'borrar') {
+    await query('DELETE FROM trabajadores WHERE id = ?', [params.id])
+  } else {
+    await query(
+      "UPDATE trabajadores SET eliminado = 1, activo = 0, qr_token = CONCAT('eliminado-', id, '-', UUID()) WHERE id = ?", [params.id]
+    )
+  }
+  return json({ ok: true })
+}

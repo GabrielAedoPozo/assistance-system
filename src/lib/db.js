@@ -69,6 +69,12 @@ const crearTablas = async () => {
   const existentes = new Set(cols.map((r) => r.c))
   if (!existentes.has('receso_inicio')) await pool.query('ALTER TABLE asistencia ADD COLUMN receso_inicio TIME NULL AFTER hora_entrada')
   if (!existentes.has('receso_fin')) await pool.query('ALTER TABLE asistencia ADD COLUMN receso_fin TIME NULL AFTER receso_inicio')
+  // Trabajador eliminado conservando su historial: ya no aparece en la lista ni puede marcar
+  const [colsT] = await pool.query(
+    "SELECT COLUMN_NAME AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'trabajadores'"
+  )
+  if (!colsT.some((r) => r.c === 'eliminado'))
+    await pool.query('ALTER TABLE trabajadores ADD COLUMN eliminado TINYINT(1) NOT NULL DEFAULT 0')
 }
 
 // Las tablas se crean solas en la primera consulta; si falla (DB caída) se reintenta en la siguiente

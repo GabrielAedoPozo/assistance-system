@@ -91,6 +91,12 @@ export default function Administrador({ autenticado }) {
   const [asistSaving, setAsistSaving] = useState(false)
   const [asistErr, setAsistErr] = useState(null)
 
+  const [eliminar, setEliminar] = useState(null)
+  const [eliminarModo, setEliminarModo] = useState('conservar')
+  const [eliminarOk, setEliminarOk] = useState(false)
+  const [eliminando, setEliminando] = useState(false)
+  const [eliminarErr, setEliminarErr] = useState(null)
+
   const [qrWorker, setQrWorker] = useState(null)
   const [qrDataUrl, setQrDataUrl] = useState(null)
   const [asistFilter, setAsistFilter] = useState('')
@@ -220,6 +226,18 @@ export default function Administrador({ autenticado }) {
       setWorkerModal(null); load()
     } catch (e) { setWorkerErr(e.message) }
     finally { setWorkerSaving(false) }
+  }
+
+  // Eliminar trabajador: conservando su historial (se oculta, el QR deja de servir) o borrándolo todo
+  const abrirEliminar = (w) => { setEliminar(w); setEliminarModo('conservar'); setEliminarOk(false); setEliminarErr(null) }
+
+  const confirmarEliminar = async () => {
+    setEliminando(true); setEliminarErr(null)
+    try {
+      await llamar(`/api/trabajadores/${eliminar.id}?historial=${eliminarModo}`, { method: 'DELETE' })
+      setEliminar(null); load()
+    } catch (e) { setEliminarErr(e.message) }
+    finally { setEliminando(false) }
   }
 
   const toggleActivo = async (w) => {
@@ -435,6 +453,10 @@ export default function Administrador({ autenticado }) {
                   <button onClick={() => toggleActivo(w)} title={w.activo ? 'Desactivar' : 'Activar'}
                     className="w-8 h-8 rounded-lg flex items-center justify-center transition-colors">
                     <i className={`fa-solid text-xl ${w.activo ? 'fa-toggle-on text-emerald-500 hover:text-red-400' : 'fa-toggle-off text-slate-300 hover:text-emerald-500'}`} />
+                  </button>
+                  <button onClick={() => abrirEliminar(w)} title="Eliminar trabajador"
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-300 hover:text-red-600 hover:bg-red-50 transition-colors">
+                    <i className="fa-solid fa-trash text-xs" />
                   </button>
                 </div>
               </div>
@@ -704,6 +726,46 @@ export default function Administrador({ autenticado }) {
               <button onClick={saveWorker} disabled={workerSaving}
                 className="flex-1 h-10 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl text-sm transition-colors">
                 {workerSaving ? 'Guardando…' : 'Guardar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: eliminar trabajador */}
+      {eliminar && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setEliminar(null)}>
+          <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
+            <div>
+              <h3 className="font-bold text-slate-900 text-lg">Eliminar a {eliminar.nombre}</h3>
+              <p className="text-sm text-slate-500">Su perfil se borra y su código QR deja de funcionar. ¿Qué hacemos con su historial?</p>
+            </div>
+            {[
+              ['conservar', 'Conservar su historial', 'Sus marcaciones siguen apareciendo en el historial y en los reportes de Excel.', 'Recomendado'],
+              ['borrar', 'Borrar todo', 'Se borran su perfil y todas sus marcaciones. No se puede deshacer.', null],
+            ].map(([k, titulo, texto, etiqueta]) => (
+              <label key={k} className={`flex gap-3 rounded-xl border-2 p-3 cursor-pointer transition-colors ${eliminarModo === k ? (k === 'borrar' ? 'border-red-500 bg-red-50' : 'border-slate-800 bg-slate-50') : 'border-slate-200 hover:border-slate-300'}`}>
+                <input type="radio" name="modo-eliminar" checked={eliminarModo === k} onChange={() => { setEliminarModo(k); setEliminarOk(false) }} className="mt-1 w-4 h-4 accent-red-600" />
+                <span>
+                  <span className="block text-sm font-semibold text-slate-900">
+                    {titulo}{etiqueta && <span className="ml-2 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold">{etiqueta}</span>}
+                  </span>
+                  <span className="block text-xs text-slate-500 mt-0.5">{texto}</span>
+                </span>
+              </label>
+            ))}
+            {eliminarModo === 'borrar' && (
+              <label className="flex items-center gap-2 text-sm text-red-700 cursor-pointer select-none">
+                <input type="checkbox" checked={eliminarOk} onChange={(e) => setEliminarOk(e.target.checked)} className="w-4 h-4 accent-red-600" />
+                Entiendo que se borrarán todas sus marcaciones y no se puede deshacer
+              </label>
+            )}
+            {eliminarErr && <p className="text-xs text-red-500">{eliminarErr}</p>}
+            <div className="flex gap-3">
+              <button onClick={() => setEliminar(null)} className="flex-1 h-10 border border-slate-300 rounded-xl text-sm text-slate-600 hover:bg-slate-50">Cancelar</button>
+              <button onClick={confirmarEliminar} disabled={eliminando || (eliminarModo === 'borrar' && !eliminarOk)}
+                className="flex-1 h-10 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl text-sm transition-colors disabled:opacity-40">
+                {eliminando ? 'Eliminando…' : 'Eliminar'}
               </button>
             </div>
           </div>
