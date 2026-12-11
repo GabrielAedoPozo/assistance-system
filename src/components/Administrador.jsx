@@ -91,6 +91,8 @@ export default function Administrador({ autenticado }) {
   const [asistSaving, setAsistSaving] = useState(false)
   const [asistErr, setAsistErr] = useState(null)
 
+  const [eliminados, setEliminados] = useState([])
+  const [verEliminados, setVerEliminados] = useState(false)
   const [eliminar, setEliminar] = useState(null)
   const [eliminarModo, setEliminarModo] = useState('conservar')
   const [eliminarOk, setEliminarOk] = useState(false)
@@ -124,14 +126,15 @@ export default function Administrador({ autenticado }) {
   const load = async () => {
     setLoading(true); setErr(null)
     try {
-      const [tw, as, cfg] = await Promise.all([
+      const [tw, as, cfg, el] = await Promise.all([
         llamar('/api/trabajadores'),
         llamar(`/api/asistencia?desde=${desdeCarga}&hasta=${hoyLocal()}`),
         llamar('/api/configuracion'),
+        llamar('/api/trabajadores?eliminados'),
       ])
       // Antes de guardar en el estado: los cálculos de horas y el Excel usan el receso global
       setHorarioGlobal(cfg)
-      setTrabajadores(tw); setAsistencia(as); setConfig(cfg)
+      setTrabajadores(tw); setAsistencia(as); setConfig(cfg); setEliminados(el)
     } catch (e) { setErr(e.message) }
     finally { setLoading(false) }
   }
@@ -238,6 +241,13 @@ export default function Administrador({ autenticado }) {
       setEliminar(null); load()
     } catch (e) { setEliminarErr(e.message) }
     finally { setEliminando(false) }
+  }
+
+  // Borra para siempre el historial de un trabajador ya eliminado
+  const eliminarHistorial = async (w) => {
+    if (!confirm(`¿Eliminar el historial de ${w.nombre}? Se borrarán sus ${w.registros} registros de asistencia y no se puede deshacer.`)) return
+    try { await llamar(`/api/trabajadores/${w.id}?historial=borrar`, { method: 'DELETE' }); load() }
+    catch (e) { setErr(e.message) }
   }
 
   const toggleActivo = async (w) => {
@@ -461,6 +471,35 @@ export default function Administrador({ autenticado }) {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+
+        {/* Eliminados que conservan su historial */}
+        {eliminados.length > 0 && (
+          <div className="mt-4">
+            <button onClick={() => setVerEliminados((v) => !v)} className="text-sm text-slate-500 hover:text-slate-800">
+              <i className={`fa-solid fa-chevron-down text-xs mr-1.5 transition-transform ${verEliminados ? 'rotate-180' : ''}`} />
+              Trabajadores eliminados con historial conservado ({eliminados.length})
+            </button>
+            {verEliminados && (
+              <div className="mt-3 bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100">
+                {eliminados.map((w) => (
+                  <div key={w.id} className="px-4 sm:px-5 py-3 flex flex-wrap items-center gap-3">
+                    <div className="flex-1 min-w-40">
+                      <p className="text-sm font-semibold text-slate-700">{w.nombre}</p>
+                      <p className="text-xs text-slate-400">
+                        {w.cargo || 'Sin cargo'} · {w.registros} registro{w.registros !== 1 ? 's' : ''}
+                        {w.registros > 0 && ` (${fmtFecha(w.desde)} – ${fmtFecha(w.hasta)})`}
+                      </p>
+                    </div>
+                    <button onClick={() => eliminarHistorial(w)}
+                      className="h-9 px-3 rounded-lg text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 transition-colors">
+                      <i className="fa-solid fa-trash mr-1.5" />Eliminar historial
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>

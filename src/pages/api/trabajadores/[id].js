@@ -27,8 +27,9 @@ export const PATCH = async ({ params, request }) => {
 export const DELETE = async ({ params, url }) => {
   const modo = url.searchParams.get('historial')
   if (!['conservar', 'borrar'].includes(modo)) return json({ error: 'Indica si se conserva o se borra el historial' }, 400)
-  const [w] = await query('SELECT id FROM trabajadores WHERE id = ? AND eliminado = 0', [params.id])
-  if (!w) return json({ error: 'Trabajador no encontrado' }, 404)
+  // Borrar todo también sirve para un eliminado que conservaba su historial ("Eliminar historial")
+  const [w] = await query('SELECT id, eliminado FROM trabajadores WHERE id = ?', [params.id])
+  if (!w || (modo === 'conservar' && w.eliminado)) return json({ error: 'Trabajador no encontrado' }, 404)
   if (modo === 'borrar') {
     await query('DELETE FROM trabajadores WHERE id = ?', [params.id])
   } else {
